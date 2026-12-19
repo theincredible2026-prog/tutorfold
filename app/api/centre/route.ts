@@ -50,7 +50,7 @@ export async function POST(req:Request){
    if(row&&Number(row.until_time)>now)return fail('Too many attempts. Try again in 5 minutes.')
    const digest=await hash(String(body.password||'').slice(0,160),row?.digest.split(':')[0])
    if(!row||!safeEqual(digest,row.digest)){
-    if(row)await db`UPDATE accounts SET failures=(failures+1)%5,until_time=CASE WHEN failures>=4 THEN ${now+300000} ELSE 0 END WHERE username=${username}`
+    if(row)await db`UPDATE accounts SET failures=(failures+1)%5,until_time=CASE WHEN failures>=4 THEN ${now+300000}::bigint ELSE 0 END WHERE username=${username}`
     return fail('Check your account name and password.')
    }
    await db`UPDATE accounts SET failures=0 WHERE username=${username}`
