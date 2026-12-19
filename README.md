@@ -8,7 +8,7 @@ This branch runs as a Next.js app on Vercel. It uses Neon Postgres for centre ac
 
 Required Vercel environment variables are `DATABASE_URL` from the Neon integration and `CLASSFOLD_ADMIN_KEY`, a randomly generated operator key of at least 32 characters. Keep both secret. The browser receives only an HTTP-only session cookie.
 
-After connecting Neon, run `npm run db:migrate` once with `DATABASE_URL` available. Then deploy the Vercel project. Open Profile → Operator sign in and enter the operator key to create centre accounts. Each centre receives a temporary password and must replace it on first sign in. Public visitors can explore sample data in their browser.
+After connecting Neon, run `npm run db:migrate` once with `DATABASE_URL` available. Then deploy the Vercel project. Open `/admin` and sign in as `admin` with the operator password to create centre accounts. Each centre receives a temporary password and must replace it on first sign in. Visitors must sign in to access the centre dashboard.
 
 ## Local development
 

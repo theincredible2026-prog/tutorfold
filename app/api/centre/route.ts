@@ -6,8 +6,9 @@ export const runtime='nodejs'
 const name=z.string().trim().min(1).max(100),day=z.string().date().refine(x=>x>='2000-01-01'&&x<'2200-01-01')
 const amount=z.number().int().positive().max(100000000)
 const profile=z.object({name,owner:name,phone:z.string().max(22)})
+const capital=name.transform(v=>v.replace(/\p{L}/u,c=>c.toUpperCase()))
 const dataSchema=profile.extend({
- courses:z.array(z.object({id:name,name,grade:name,time:z.string().max(100),art:z.number().int().min(0).max(5)})),
+ courses:z.array(z.object({id:name,name:capital,grade:capital,time:z.string().max(100),art:z.number().int().min(0).max(5)})),
  people:z.array(z.object({id:name,name,phone:z.string().regex(/^\d{10,15}$/),parent:z.string().max(100)})),
  links:z.array(z.object({id:name,student:name,course:name,start:day,period:z.enum(['Monthly','Yearly']),amount,paid:z.array(z.object({date:day,due:day,amount}))})),
  seen:z.array(name).max(10)
@@ -30,47 +31,17 @@ function safeEqual(left:string,right:string){
 export async function POST(req:Request){
  try{
   const origin=req.headers.get('origin')
-  if(req.headers.get('x-classfold')!=='1'||req.headers.get('sec-fetch-site')==='cross-site'||origin&&origin!==new URL(req.url).origin)return fail('Invalid request',403)
+  if(req.headers.get('x-classfold')!=='1'||req.headers.get('sec-fetch-site')==='cross-site'||origin&&new URL(origin).host!==req.headers.get('host'))return fail('Invalid request',403)
   const body=await req.json() as Record<string,any>,action=String(body.action||''),now=Date.now(),db=sql()
   const jar=await cookies(),raw=jar.get(cookieName)?.value||'',visitor=raw?tokenHash(raw):''
-  const sessions=visitor?await db`SELECT username,admin FROM sessions WHERE token_hash=${visitor} AND expires>${now}`:[]
+  const sessions=visitor?await db`SELECT username,admin FROM sessions WHERE token_hash=${visitor} AND admin=FALSE AND expires>${now}`:[]
   const session=sessions[0] as {username:string|null,admin:boolean}|undefined
   const admin=Boolean(session?.admin)
   if(action==='logout'){
    if(visitor)await db`DELETE FROM sessions WHERE token_hash=${visitor}`
-   jar.delete(cookieName);return reply({admin:false})
+   jar.delete(cookieName);return reply({})
   }
-  if(action==='adminLogin'){
-   const secret=process.env.CLASSFOLD_ADMIN_KEY||''
-   if(secret.length<32||!safeEqual(String(body.key||''),secret))return fail('Check the operator key.',403)
-   const token=randomBytes(32).toString('base64url'),digest=tokenHash(token)
-   await db`INSERT INTO sessions(token_hash,username,admin,expires) VALUES(${digest},${session?.username||null},TRUE,${now+86400000})`
-   if(visitor)await db`DELETE FROM sessions WHERE token_hash=${visitor}`
-   jar.set(cookieName,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400})
-   return reply({admin:true})
-  }
-  if(['create','reset','list'].includes(action)){
-   if(!admin)return fail('Operator access required',403)
-   if(action==='list'){
-    const accounts=await db`SELECT username,data->>'name' AS name,temporary FROM accounts ORDER BY name`
-    return reply({accounts:accounts.map(a=>({username:a.username,name:a.name,temporary:a.temporary?1:0}))})
-   }
-   const username=String(body.username||'').trim().toLowerCase()
-   if(!/^[a-z0-9._-]{3,40}$/.test(username))return fail('Use 3–40 letters, numbers, dots, dashes or underscores.')
-   const password=randomBytes(12).toString('base64url'),digest=await hash(password)
-   if(action==='create'){
-    const info=profile.safeParse(body.profile)
-    if(!info.success)return fail('Enter the centre and owner details.')
-    const data={...info.data,people:[],courses:[],links:[],seen:[]}
-    const added=await db`INSERT INTO accounts(username,digest,temporary,data) VALUES(${username},${digest},TRUE,${JSON.stringify(data)}::jsonb) ON CONFLICT DO NOTHING RETURNING username`
-    if(!added.length)return fail('This account name is already taken.')
-   }else{
-    const updated=await db`UPDATE accounts SET digest=${digest},temporary=TRUE,failures=0,until_time=0 WHERE username=${username} RETURNING username`
-    if(!updated.length)return fail('Unknown account.')
-    await db`DELETE FROM sessions WHERE username=${username}`
-   }
-   return reply({username,password})
-  }
+  if(!['login','load','save','change'].includes(action))return fail('Invalid action',403)
   let row:Account|undefined
   if(action==='login'){
    const username=String(body.username||'').trim().toLowerCase()
@@ -91,7 +62,7 @@ export async function POST(req:Request){
    const rows=await db`SELECT * FROM accounts WHERE username=${session.username}`
    row=rows[0] as Account|undefined
   }
-  if(!row)return action==='load'?reply({admin}):fail('Sign in to your centre again.',401)
+  if(!row)return action==='load'?reply({account:null}):fail('Sign in to your centre again.',401)
   if(!['load','login'].includes(action)&&row.username!==body.account)return fail('Account changed. Reload this page.',409)
   if(action==='change'){
    const password=String(body.password||'')
@@ -102,7 +73,7 @@ export async function POST(req:Request){
    await db`DELETE FROM sessions WHERE username=${row.username} AND token_hash<>${tokenHash(jar.get(cookieName)?.value||'')}`
    row.temporary=false
   }
-  if(row.temporary)return reply({admin,account:row.username,temporary:true})
+  if(row.temporary)return reply({account:row.username,temporary:true})
   if(action==='save'){
    const data=dataSchema.safeParse(body.data)
    if(!data.success)return fail('Check the names, phone numbers, fee amounts and dates.')
@@ -112,7 +83,7 @@ export async function POST(req:Request){
    if(!changed.length)return fail('Newer changes are available. Reload before editing.',409)
    return reply({version:changed[0].version})
   }
-  return reply({admin,account:row.username,version:row.version,data:row.data})
+  return reply({account:row.username,version:row.version,data:row.data})
  }catch(error){
   console.error('Centre API failed',error instanceof Error?error.message:'Unknown error')
   return fail('Database unavailable. Please retry.',503)

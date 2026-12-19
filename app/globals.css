@@ -601,3 +601,14 @@ dialog:has(.tour){animation:none!important;transform:none!important}
 @media(max-width:350px){.listScreen .heading h1{font-size:1.5rem}.listScreen .heading p{font-size:.78rem}}
 @media(max-height:610px) and (max-width:720px){.listScreen .heading{gap:9px;margin-bottom:9px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.lockedScreen{pointer-events:none;filter:blur(7px);user-select:none}
+body:has(.lockedScreen) dialog::backdrop{backdrop-filter:none;background:#17183066}
+.operator{width:min(94%,450px);margin:5dvh auto;padding:22px;border-radius:25px;background:white;box-shadow:var(--shadow)}
+.operator .logo{display:flex;align-items:center}
+.operator h1{font-size:1.65rem;margin:24px 0}
+.operator .credentials{margin-bottom:20px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:9px}
+.days button{background:#f0eff9;border-radius:10px;font-size:clamp(.72rem,3vw,.88rem);height:44px}
+.days button[aria-pressed=true]{background:var(--blue);color:white}
+.two input[type=time]{padding:0 7px;min-width:0}
+.cover .time{white-space:normal;max-width:62%}

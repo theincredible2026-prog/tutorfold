@@ -1,0 +1,72 @@
+import {neon} from '@neondatabase/serverless'
+import {cookies} from 'next/headers'
+import {randomBytes,createHash,timingSafeEqual} from 'node:crypto'
+import {z} from 'zod'
+export const runtime='nodejs'
+const name=z.string().trim().min(1).max(100),day=z.string().date().refine(x=>x>='2000-01-01'&&x<'2200-01-01')
+const amount=z.number().int().positive().max(100000000)
+const profile=z.object({name,owner:name,phone:z.string().max(22)})
+const cookieName='classfold_operator'
+const reply=(body:object,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
+const fail=(error:string,status=400)=>reply({error},status)
+const tokenHash=(value:string)=>createHash('sha256').update(value).digest('hex')
+const sql=()=>{if(!process.env.DATABASE_URL)throw Error('DATABASE_URL missing');return neon(process.env.DATABASE_URL)}
+async function hash(pass:string,salt=randomBytes(16).toString('hex')){
+ const encoder=new TextEncoder(),key=await crypto.subtle.importKey('raw',encoder.encode(pass),'PBKDF2',false,['deriveBits'])
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:encoder.encode(salt),iterations:100000,hash:'SHA-256'},key,256)
+ return salt+':'+btoa(String.fromCharCode(...new Uint8Array(bits)))
+}
+type Account={username:string,digest:string,temporary:boolean,version:number,data:object,until_time:number,failures:number}
+function safeEqual(left:string,right:string){
+ const a=Buffer.from(left),b=Buffer.from(right)
+ return a.length===b.length&&timingSafeEqual(a,b)
+}
+export async function POST(req:Request){
+ try{
+  const origin=req.headers.get('origin')
+  if(req.headers.get('x-classfold')!=='1'||req.headers.get('sec-fetch-site')==='cross-site'||origin&&new URL(origin).host!==req.headers.get('host'))return fail('Invalid request',403)
+  const body=await req.json() as Record<string,any>,action=String(body.action||''),now=Date.now(),db=sql()
+  const jar=await cookies(),raw=jar.get(cookieName)?.value||'',visitor=raw?tokenHash(raw):''
+  const sessions=visitor?await db`SELECT username,admin FROM sessions WHERE token_hash=${visitor} AND admin=TRUE AND username IS NULL AND expires>${now}`:[]
+  const session=sessions[0] as {username:string|null,admin:boolean}|undefined
+  const admin=Boolean(session?.admin)
+  if(action==='load')return reply({admin})
+  if(action==='logout'){
+   if(visitor)await db`DELETE FROM sessions WHERE token_hash=${visitor}`
+   jar.delete(cookieName);return reply({admin:false})
+  }
+  if(action==='adminLogin'){
+   const secret=process.env.CLASSFOLD_ADMIN_KEY||''
+   if(String(body.username||'')!=='admin'||secret.length<32||!safeEqual(String(body.password||''),secret))return fail('Check the admin username and password.',403)
+   const token=randomBytes(32).toString('base64url'),digest=tokenHash(token)
+   await db`INSERT INTO sessions(token_hash,username,admin,expires) VALUES(${digest},NULL,TRUE,${now+86400000})`
+   if(visitor)await db`DELETE FROM sessions WHERE token_hash=${visitor}`
+   jar.set(cookieName,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400})
+   return reply({admin:true})
+  }
+  if(['create','reset','list'].includes(action)){
+   if(!admin)return fail('Operator access required',403)
+   if(action==='list'){
+    const accounts=await db`SELECT username,data->>'name' AS name,temporary FROM accounts ORDER BY name`
+    return reply({accounts:accounts.map(a=>({username:a.username,name:a.name,temporary:a.temporary?1:0}))})
+   }
+   const username=String(body.username||'').trim().toLowerCase()
+   if(username==='admin')return fail('Reserved account name.')
+   if(!/^[a-z0-9._-]{3,40}$/.test(username))return fail('Use 3–40 letters, numbers, dots, dashes or underscores.')
+   const password=randomBytes(12).toString('base64url'),digest=await hash(password)
+   if(action==='create'){
+    const info=profile.safeParse(body.profile)
+    if(!info.success)return fail('Enter the centre and owner details.')
+    const data={...info.data,people:[],courses:[],links:[],seen:[]}
+    const added=await db`INSERT INTO accounts(username,digest,temporary,data) VALUES(${username},${digest},TRUE,${JSON.stringify(data)}::jsonb) ON CONFLICT DO NOTHING RETURNING username`
+    if(!added.length)return fail('This account name is already taken.')
+   }else{
+    const updated=await db`UPDATE accounts SET digest=${digest},temporary=TRUE,failures=0,until_time=0 WHERE username=${username} RETURNING username`
+    if(!updated.length)return fail('Unknown account.')
+    await db`DELETE FROM sessions WHERE username=${username}`
+   }
+   return reply({username,password})
+  }
+  return fail('Invalid action')
+ }catch{return fail('Unable to reach the database. Try again.',503)}
+}
