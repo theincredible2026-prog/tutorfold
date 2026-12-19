@@ -32,7 +32,7 @@ function Dialog({title,children,close,student,back}:{title:string,children:React
    </section>
  </dialog>
 }
-const titles:Record<string,string>={newCourse:'Add course',editCourse:'Edit course',choose:'Add student',new:'New student',existing:'Existing student',edit:'Edit student',student:'Student profile',pay:'Record fees paid',login:'Centre sign in',change:'Change password',create:'Create centre account',accounts:'Centre accounts',credentials:'Temporary password',profile:'Centre details',alerts:'Fee reminders',reset:'Reset password',switch:'Switch to demo?',replay:'Replay tutorials',demo:'Demo workspace'}
+const titles:Record<string,string>={newCourse:'Add course',editCourse:'Edit course',choose:'Add student',new:'New student',existing:'Existing student',edit:'Edit student',student:'Student profile',pay:'Record fees paid',login:'Centre sign in',adminLogin:'Operator sign in',change:'Change password',create:'Create centre account',accounts:'Centre accounts',credentials:'Temporary password',profile:'Centre details',alerts:'Fee reminders',reset:'Reset password',switch:'Switch to demo?',replay:'Replay tutorials',demo:'Demo workspace'}
 export default function Home(){
  const [now,setNow]=useState(today),[d,set]=useState<Data>(()=>demo(now)),[admin,setAdmin]=useState(false),[account,setAccount]=useState(''),[offline,setOffline]=useState(false),[version,ver]=useState(0),[ready,readySet]=useState(false)
  const [page,go]=useState('classes'),[course,select]=useState(''),[student,open]=useState(''),[modal,show]=useState(''),[error,err]=useState(''),[msg,say]=useState(''),[busy,wait]=useState(false),[forced,force]=useState(false),[tour,tourSet]=useState(''),[manual,help]=useState(false)
@@ -116,6 +116,7 @@ export default function Home(){
  run(async()=>{
  const nd=structuredClone(d)
  if(modal==='login'){enter(await api('login',v));return}
+ if(modal==='adminLogin'){enter(await api('adminLogin',{key:v.key}));return}
  if(modal==='change'){
  if(v.new!==v.confirm)throw Error('The passwords do not match.')
  enter(await api('change',{account,password:v.new}));say('Your password has been updated.');return}
@@ -238,6 +239,7 @@ export default function Home(){
  {btn('Centre details',()=>dialog('profile'),<Building2/>,d.phone||'Name and contact details')}</div>
  <div className="panel" id="prefs">
  {admin&&btn('Centre accounts',()=>run(manage),<Settings2/>,'Create accounts and issue temporary passwords')}
+ {!admin&&btn('Operator sign in',()=>dialog('adminLogin'),<Settings2/>,'Create and manage centre accounts')}
  {btn('Replay tutorials',()=>dialog('replay'),<CircleHelp/>)}
  {account&&btn('Change password',()=>dialog('change'),<KeyRound/>)}
  {offline?btn('Reconnect',()=>location.reload(),<CloudOff/>,'Database unavailable. Using sample data.'):account?btn('Sign out of centre',()=>run(async()=>{enter(await api('logout'));dialog('login')}),<LogOut/>):btn('Centre sign in',()=>dialog('login'),<KeyRound/>,'Use your account name and password')}
@@ -293,6 +295,7 @@ export default function Home(){
  {btn('Copy credentials',async()=>{try{await navigator.clipboard.writeText('Account: '+creds.username+'\nTemporary password: '+creds.password);err('Copied to clipboard.')}catch{err('Select and copy the details above.')}},<Copy/>)}
  <button className="primary full" onClick={()=>dialog('login')}>Centre sign in</button></>}
  {modal==='login'&&<>{form(<><Field label="Account name" k="username"/><Field label="Password" type="password" k="password"/></>,'Sign in')}{admin&&btn('Manage accounts',()=>run(manage),<Settings2/>)}</>}
+ {modal==='adminLogin'&&form(<Field label="Operator key" k="key" type="password"/>,'Sign in as operator')}
  {modal==='change'&&form(<>{forced&&<p>Welcome, {account}. Replace your temporary password to open your centre.</p>}<Field label="New password" k="new" type="password" hint="At least 10 characters"/><Field label="Confirm password" k="confirm" type="password"/>{forced&&<button type="button" onClick={()=>run(async()=>{enter(await api('logout'));dialog('login')})}>Sign out</button>}</>,'Save password')}
  {modal==='replay'&&<><p>Use the help icon on any page to see its tips again.</p><button className="primary full" onClick={()=>run(async()=>{if(account)await save({...d,seen:[]});cancel();help(true);tourSet('profile')})}>{account?'Restart all page tours':'Show profile tour'}</button></>}
  </Dialog>}
