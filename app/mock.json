@@ -1,0 +1,12 @@
+{
+ "courses":[
+ ["Mathematics","Class 10","Mon, Wed, Fri · 5:00 PM",18,3],
+ ["Physics","Class 12","Tue, Thu · 6:30 PM",14,2],
+ ["Chemistry","Class 11","Mon, Wed · 4:00 PM",16,0],
+ ["Biology","Class 12","Tue, Thu, Sat · 5:00 PM",12,4],
+ ["English","Class 9","Mon, Fri · 6:00 PM",20,0],
+ ["Computer Science","Class 11","Sat, Sun · 10:00 AM",10,1]
+ ],
+ "first":["Aarav","Diya","Kavin","Nila","Ishaan","Ananya","Arjun","Meera","Rohan","Adhira","Harini","Nikhil","Pranav","Sara","Aditi","Gautham","Kavya","Riya","Surya","Tanvi"],
+ "last":["Raman","Kumar","Nair","Krishnan","Menon","Rao","Iyer","Sharma","Patel","Prakash","Das","Reddy","Raj","Varma","Sankar","Babu","Dev","Pillai","Roy","Singh"]
+}
