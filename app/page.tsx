@@ -294,7 +294,7 @@ export default function Home(){
  <div className="credentials"><small>Account name</small>{creds.username}<small>Temporary password</small>{creds.password}</div>
  {btn('Copy credentials',async()=>{try{await navigator.clipboard.writeText('Account: '+creds.username+'\nTemporary password: '+creds.password);err('Copied to clipboard.')}catch{err('Select and copy the details above.')}},<Copy/>)}
  <button className="primary full" onClick={()=>dialog('login')}>Centre sign in</button></>}
- {modal==='login'&&<>{form(<><Field label="Account name" k="username"/><Field label="Password" type="password" k="password"/></>,'Sign in')}{admin&&btn('Manage accounts',()=>run(manage),<Settings2/>)}</>}
+ {modal==='login'&&<>{form(<><Field label="Account name" k="username"/><Field label="Password" type="password" k="password"/></>,'Sign in')}{admin?btn('Manage accounts',()=>run(manage),<Settings2/>):btn('Operator sign in',()=>dialog('adminLogin'),<Settings2/>)}</>}
  {modal==='adminLogin'&&form(<Field label="Operator key" k="key" type="password"/>,'Sign in as operator')}
  {modal==='change'&&form(<>{forced&&<p>Welcome, {account}. Replace your temporary password to open your centre.</p>}<Field label="New password" k="new" type="password" hint="At least 10 characters"/><Field label="Confirm password" k="confirm" type="password"/>{forced&&<button type="button" onClick={()=>run(async()=>{enter(await api('logout'));dialog('login')})}>Sign out</button>}</>,'Save password')}
  {modal==='replay'&&<><p>Use the help icon on any page to see its tips again.</p><button className="primary full" onClick={()=>run(async()=>{if(account)await save({...d,seen:[]});cancel();help(true);tourSet('profile')})}>{account?'Restart all page tours':'Show profile tour'}</button></>}
