@@ -68,8 +68,12 @@ export default function Home(){
  const groupRows=rows.filter(r=>r.c.id===course)
  const dueCount=groupRows.filter(r=>r.balance>0).length
  const available=d.people.filter(p=>!groupRows.some(r=>r.p.id===p.id))
- const filtered=d.courses.filter(c=>match(query,c.name,c.grade))
- const found=rows.filter(r=>match(query,r.p.name,r.p.phone, r.p.parent))
+ const [gradeFilter,setGrade]=useState(''),[courseFilter,setCourse]=useState('')
+ const options=(key:'grade'|'name')=>Array.from(new Map(d.courses.map(c=>[c[key].toLowerCase(),c[key]])).entries()).sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}))
+ const inScope=(c:Data['courses'][number])=>(!gradeFilter||gradeFilter===c.grade.toLowerCase())&&(!courseFilter||courseFilter===c.name.toLowerCase())
+ const filtered=d.courses.filter(c=>inScope(c)&&match(query,c.name,c.grade))
+ function clearClasses(){setGrade('');setCourse('');search('');pane.current?.scrollTo({top:0})}
+ const found=rows.filter(r=>(page!=='classes'||inScope(r.c))&&match(query,r.p.name,r.p.phone, r.p.parent))
  const scoped=rows.filter(r=>!which||r.c.id===which)
  const soon=shift(now,7)
  const pending=scoped.filter(r=>r.balance).sort((a,b)=>a.oldest.due.localeCompare(b.oldest.due))
@@ -81,6 +85,7 @@ export default function Home(){
  function nav(v:string,c=''){cancel();search('');go(v);select(c);pane.current?.scrollTo({top:0});setCompact(false);window.scrollTo({top:0})}
  function profile(key:string,date=''){open(key);billing(date);dialog('student')}
  function enter(o:any){
+ clearClasses()
  scope('');filterBy('Pending');force(!!o.temporary);setAccount(o.account||'');ver(o.version||0);set(o.data||demo(now));nav('classes');if(o.temporary)dialog('change');else if(!o.account)dialog('login')
  }
  useEffect(()=>{
@@ -124,7 +129,7 @@ export default function Home(){
  const cap=(s:string)=>s.trim().replace(/\p{L}/u,ch=>ch.toLocaleUpperCase())
  const c={id:modal==='newCourse'?id():course,name:cap(v.name),grade:cap(v.grade),time:days.join(', ')+' · '+v.startTime+'–'+v.endTime,art}
  if(modal==='newCourse')nd.courses.unshift(c);else nd.courses=nd.courses.map(x=>x.id===course?c:x)
- await save(nd);nav('class',c.id);say('Course saved');return}
+ await save(nd);clearClasses();nav('class',c.id);say('Course saved');return}
  if(modal==='profile'){
  if(!v.owner||!v.name)throw Error('Add a centre and owner name.')
  Object.assign(nd,v)
@@ -185,6 +190,16 @@ export default function Home(){
  <div className="heading"><div><h1>My classes</h1><p>{d.courses.length} {d.courses.length===1?'course':'courses'} <b>·</b> {d.people.length} {d.people.length===1?'student':'students'}</p></div>
  <div className="tools">{find}<div className="toggle"><button aria-label="Grid view" aria-pressed={!list} onClick={()=>layout(false)}><LayoutGrid/></button><button aria-label="List view" aria-pressed={list} onClick={()=>layout(true)}><List/></button></div></div>
  <button id="add" className="primary" onClick={()=>{paint(d.courses.length%6);dialog('newCourse')}}><Plus/>Add course</button></div>
+ {d.courses.length>0&&<div style={{display:'flex',gap:8,marginBottom:12}}>
+ {(['grade','name'] as const).map(key=>{
+ const label=key==='grade'?'All classes':'All courses',value=key==='grade'?gradeFilter:courseFilter
+ return <select key={key} aria-label={key==='grade'?'Filter by class or batch':'Filter by course name'} value={value}
+ style={{flex:'1 1 0',minWidth:0,height:40,padding:'0 9px',textOverflow:'ellipsis',borderRadius:14,background:value?'#ede9fe':'white',color:value?'#5638ba':'#37354a'}}
+ onChange={e=>{(key==='grade'?setGrade:setCourse)(e.target.value);pane.current?.scrollTo({top:0})}}>
+ <option value="">{label}</option>{options(key).map(([id,text])=><option key={id} value={id}>{text}</option>)}</select>
+ })}
+ {(gradeFilter||courseFilter)&&<button className="icon" aria-label="Clear filters and search" onClick={clearClasses}><X/></button>}
+ </div>}
  <div className="listPane coursesPane" role="region" aria-label="Courses and search results" ref={pane} onScroll={trackScroll} tabIndex={0}>
  <div id="grid" className={list?'panel':'cards'}>{filtered.map(c=>{
  const members=rows.filter(r=>r.c.id===c.id),count=members.length,due=members.filter(r=>r.balance>0).length,colors=palettes[c.art]
@@ -196,7 +211,7 @@ export default function Home(){
  {count>0&&<span className={'state '+(due?'orange':'green')}>{due?<><i/>{due} pending</>:<><CheckCheck/>All paid</>}</span>}</div>
  </button>})}{!d.courses.length&&empty('Add your first course to get started.')}</div>
  {query&&found.length>0&&<><h3 className="sub">Students</h3><div className="panel">{found.map(r=>row(r))}</div></>}
- {d.courses.length>0&&!filtered.length&&(!query||!found.length)&&empty(query?'No matching classes or students.':'Add your first course to get started.')}
+ {d.courses.length>0&&!filtered.length&&(!query||!found.length)&&empty(query?'No matching classes or students.':'No courses match these filters.')}
  </div>
  </>}
  {page==='class'&&group&&<>
