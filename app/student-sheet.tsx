@@ -5,6 +5,7 @@ import {fmt,money,shift,type Link,type Course,type Person,bills} from './model'
 
 type Bill=ReturnType<typeof bills>[number]
 type StudentProps={
+  preview:boolean
   row:{l:Link,c:Course,p:Person,items:Bill[],next:Bill,balance:number,oldest:Bill}
   selected:Bill
   requested:string
@@ -18,7 +19,8 @@ type StudentProps={
 function phoneLabel(number:string){
   return /^91\d{10}$/.test(number)?'+91 '+number.slice(2,7)+' '+number.slice(7):'+'+number
 }
-export function StudentSheet({row,selected,requested,centre,today,edit,record,close}:StudentProps){
+export function StudentSheet({preview,row,selected,requested,centre,today,edit,record,close}:StudentProps){
+  const [showMessage,setShowMessage]=useState(false)
   const [history,setHistory]=useState(false)
   const [copyState,setCopy]=useState('')
   const dragStart=useRef<number|null>(null)
@@ -50,6 +52,12 @@ export function StudentSheet({row,selected,requested,centre,today,edit,record,cl
     if(e.type==='pointerup' && start!==null && e.clientY-start>65)close()
   }
 
+  if(preview&&showMessage)return <div style={{padding:22,overflowY:'auto',maxHeight:'75dvh'}}>
+    <h2>WhatsApp preview</h2>
+    <p>Demo only · No message will be sent.</p>
+    <p style={{whiteSpace:'pre-wrap',background:'#e0f8ec',borderRadius:18,padding:16,lineHeight:1.5,overflowWrap:'anywhere',color:'#174739',margin:'16px 0'}}>{message}</p>
+    <button className="primary full" onClick={()=>setShowMessage(false)}>Back to student</button>
+  </div>
   return <>
     <div className="grip" aria-hidden="true" onPointerDown={e=>{
       dragStart.current=e.clientY
@@ -97,7 +105,8 @@ export function StudentSheet({row,selected,requested,centre,today,edit,record,cl
       </div>
     </div>
     <div className="studentFoot">
-      {remind&&<a className="remind" target="_blank" rel="noopener noreferrer" href={'https://wa.me/'+person.phone+'?text='+encodeURIComponent(message)}><MessageCircle/>Remind parent</a>}
+      {remind&&preview&&<button className="remind" onClick={()=>setShowMessage(true)}><MessageCircle/>Remind parent</button>}
+      {remind&&!preview&&<a className="remind" target="_blank" rel="noopener noreferrer" href={'https://wa.me/'+person.phone+'?text='+encodeURIComponent(message)}><MessageCircle/>Remind parent</a>}
       <button className="primary" id="record" onClick={()=>record(selected.balance?selected.due:oldest.due)}><IndianRupee/>{balance||remind?'Record fees':'Record fees in advance'}</button>
     </div>
   </>
