@@ -57,10 +57,10 @@ export async function POST(req:Request){
   if(action==='signup'){
    if(session)return fail('Sign out before creating another account.',409)
    const username=String(body.username||'').trim().toLowerCase()
-   const centre=name.safeParse(body.name)
+   const centre=name.safeParse(body.name ?? username)
    const password=typeof body.password==='string'?body.password.trim():''
-   if(!centre.success)return fail('Enter your tuition centre name.')
-   if(username==='admin'||!/^[a-z0-9._-]{3,40}$/.test(username))return fail('Choose a different account name using 3–40 letters, numbers, dots, dashes or underscores.')
+   if(!centre.success)return fail('Enter a valid username.')
+   if(username==='admin'||!/^[a-z0-9._-]{3,40}$/.test(username))return fail('Choose a different username using 3–40 letters, numbers, dots, dashes or underscores.')
    if(password.length<10||password.length>128)return fail('Use 10–128 characters for your password.')
    const client=tokenHash((process.env.CLASSFOLD_ADMIN_KEY||'')+(req.headers.get('x-vercel-forwarded-for')||req.headers.get('x-real-ip')||'local'))
    await db`DELETE FROM signup_limits WHERE expires<NOW()`
@@ -74,7 +74,7 @@ export async function POST(req:Request){
     ON CONFLICT DO NOTHING RETURNING username
    ) INSERT INTO sessions(token_hash,username,admin,expires)
    SELECT ${tokenHash(token)},username,FALSE,${now+86400000}::bigint FROM created RETURNING username`
-   if(!added.length)return fail('This account name is already taken.',409)
+   if(!added.length)return fail('This username is already taken.',409)
    jar.set(cookieName,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400})
    return reply({account:username,version:1,data})
   }
@@ -88,7 +88,7 @@ export async function POST(req:Request){
    const digest=await hash(String(body.password||'').slice(0,160),row?.digest.split(':')[0])
    if(!row||!safeEqual(digest,row.digest)){
     if(row)await db`UPDATE accounts SET failures=(failures+1)%5,until_time=CASE WHEN failures>=4 THEN ${now+300000}::bigint ELSE 0 END WHERE username=${username}`
-    return fail('Check your account name and password.')
+    return fail('Check your username and password.')
    }
    await db`UPDATE accounts SET failures=0 WHERE username=${username}`
    const token=randomBytes(32).toString('base64url'),digestToken=tokenHash(token)
