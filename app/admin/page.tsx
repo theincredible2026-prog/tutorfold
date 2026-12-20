@@ -54,16 +54,21 @@ export default function Admin(){
 }
 
 function Analytics({data,reload}:{data:Metric[],reload:()=>void}){
- const [days,range]=useState(7),[path,select]=useState('Demo')
+ const [days,range]=useState(7),[path,select]=useState('Guest')
  const rows=data.filter(r=>r.age<days&&r.entry===path)
  const count=(test:(r:Metric)=>boolean)=>rows.reduce((s,r)=>s+(test(r)?r.n:0),0)
  const event=(key:string)=>count(r=>r.events.includes(key))
  const total=count(()=>true),registered=count(r=>r.registered)
- const stages:[string,number][]=[[path==='Demo'?'Page visits':'Signup visits',total],['Form shown',event('form')],['Started typing',event('typing')],['Submitted',event('submit')],['Account created',registered],['Has a class',count(r=>r.course)],['Has a student',count(r=>r.student)]]
+ const guest=path==='Guest'
+ const stages:[string,number][]=guest?[
+ ['Guest visits',total],['Opened an editor',count(r=>r.events.some(e=>['newCourse','new','profile'].includes(e)))],
+ ['Entered details',event('editing')],['Requested save',event('saveIntent')],['Signup shown',event('form')],
+ ['Typed credentials',event('typing')],['Submitted signup',event('submit')],['Account + first save',registered]
+ ]:[[path==='Demo'?'Page visits':'Signup visits',total],['Form shown',event('form')],['Started typing',event('typing')],['Submitted',event('submit')],['Account created',registered],['Has a class',count(r=>r.course)],['Has a student',count(r=>r.student)]]
  const details=(title:string,items:Record<string,string>)=><div><h3>{title}</h3>{Object.entries(items).map(([key,label])=><div className="row" key={key}><span>{label}</span><strong>{event(key)}</strong></div>)}</div>
- const losses=stages.slice(1,5).map(([name,n],i)=>({name,loss:stages[i][1]-n})).sort((a,b)=>b.loss-a.loss)
+ const losses=stages.slice(1,guest?8:5).map(([name,n],i)=>({name,loss:stages[i][1]-n})).sort((a,b)=>b.loss-a.loss)
  return <section className="insights">
- <div className="row"><select aria-label="Page" value={path} onChange={e=>select(e.target.value)}><option value="Demo">/demo</option><option value="Home">Home</option></select>
+ <div className="row"><select aria-label="Page" value={path} onChange={e=>select(e.target.value)}><option value="Guest">/demo · Guest app</option><option value="Demo">Earlier signup page</option><option value="Home">Home</option></select>
  <select aria-label="Period" value={days} onChange={e=>range(Number(e.target.value))}><option value="1">Today</option><option value="7">7 days</option><option value="30">30 days</option></select>
  <button onClick={reload}>Refresh</button></div>
  <div className="rate"><strong>{total?(100*registered/total).toFixed(1)+'%':'—'}</strong> signup rate
@@ -72,8 +77,14 @@ function Analytics({data,reload}:{data:Metric[],reload:()=>void}){
  {stages.map(([name,n])=><div key={name}><div className="row">{name}<strong>{n}</strong></div><progress max={total||1} value={n}/></div>)}
  <h3>Source · signups / visits</h3>
  {['Instagram','Facebook','Meta','Direct','Other'].map(source=><div className="row" key={source}>{source}<strong>{count(r=>r.source===source&&r.registered)} / {count(r=>r.source===source)}</strong></div>)}
+ {guest&&<>
+ {details('Actions per visit',{newCourse:'Add course',new:'Add student',fees:'Viewed fees',alerts:'Checked reminders',profileView:'Viewed profile',profile:'Edited profile',signIn:'Chose sign in',backToEdit:'Returned to draft',draftError:'Draft validation failed'})}
+ <h3>After signup</h3>
+ <div className="row">Has a course<strong>{count(r=>r.course)}</strong></div>
+ <div className="row">Has a student<strong>{count(r=>r.student)}</strong></div>
+ </>}
  {path==='Demo'&&details('Preview and navigation',{played:'Playback started',ended:'Watched to end',skip:'Skipped',fallback:'Playback failed or timed out',signIn:'Chose sign in'})}
- {details('Visits with errors',{badCentre:'Centre name missing',badName:'Account name missing or short',badPassword:'Password missing or short',taken:'Account conflict',invalid:'Other rejected signup',limited:'Rate limited',server:'Server error',network:'Connection or response error',loadError:'Session check failed'})}
+ {details('Visits with errors',{...(path==='Demo'?{badCentre:'Centre name missing'}:{}),badName:'Account name missing or short',badPassword:'Password missing or short',taken:'Account conflict',invalid:'Other rejected signup',limited:'Rate limited',server:'Server error',network:'Connection or response error',loadError:'Session check failed'})}
  <small>IST · Each page load counts once per event. Home measures signup interest only. Repeat visits, retries and blocked tracking can affect counts. Sources are inferred. Class and student counts reflect current use by these signups.</small>
  </section>
 }
