@@ -1,6 +1,6 @@
 'use client'
 import {useState,useEffect,useMemo,useRef,ReactNode,FormEvent} from 'react'
-import {Play,BookOpen,IndianRupee,UserRound,Plus,Search,LayoutGrid,List,Bell,ChevronDown,ChevronLeft,ChevronRight,Clock3,CircleHelp,X,Check,CheckCheck,UserRoundPlus,LogOut,KeyRound,Building2,Settings2,Pencil,Download,CloudOff,Copy,CalendarDays,Wallet,UserRoundSearch} from 'lucide-react'
+import {ArrowUp,Play,BookOpen,IndianRupee,UserRound,Plus,Search,LayoutGrid,List,Bell,ChevronDown,ChevronLeft,ChevronRight,Clock3,CircleHelp,X,Check,CheckCheck,UserRoundPlus,LogOut,KeyRound,Building2,Settings2,Pencil,Download,CloudOff,Copy,CalendarDays,Wallet,UserRoundSearch} from 'lucide-react'
 import {StudentSheet} from './student-sheet'
 import {Art,palettes,Avatar,initials} from './art'
 import {Schedule} from './schedule'
@@ -98,6 +98,12 @@ export default function CentreApp({guestEntry=false}:{guestEntry?:boolean}){
  },[page,course,query,filter,month,which,list])
 
  const guest=guestEntry&&!account
+ const [greeting,greet]=useState(true)
+ useEffect(()=>{
+  if(!ready||!guest||!greeting)return
+  const timer=setTimeout(()=>greet(false),1650)
+  return ()=>clearTimeout(timer)
+ },[ready,guest,greeting])
  const group=d.courses.find(c=>c.id===course)
  const rows=useMemo(()=>{
  const people=new Map(d.people.map(p=>[p.id,p])),courses=new Map(d.courses.map(c=>[c.id,c]))
@@ -126,7 +132,7 @@ export default function CentreApp({guestEntry=false}:{guestEntry?:boolean}){
  const collected=scoped.flatMap(r=>r.l.paid.filter(p=>p.date.startsWith(month)).map(p=>({r,...p}))).sort((a,b)=>b.date.localeCompare(a.date))
  const screen=modal==='student'?'student':modal?'':page
  const cancel=()=>{tourSet('');help(false);show('');err('')}
- function dialog(v:string){if(guest&&['newCourse','new','profile','alerts'].includes(v))track(v);err('');pick('');choose('');show(v)}
+ function dialog(v:string){if(guest)greet(false);if(guest&&['newCourse','new','profile','alerts'].includes(v))track(v);err('');pick('');choose('');show(v)}
  function nav(v:string,c=''){if(guest&&['fees','profile'].includes(v))track(v==='fees'?'fees':'profileView');cancel();search('');go(v);select(c);pane.current?.scrollTo({top:0});setCompact(false);window.scrollTo({top:0})}
  function profile(key:string,date=''){open(key);billing(date);dialog('student')}
  function enter(o:any){
@@ -265,9 +271,13 @@ export default function CentreApp({guestEntry=false}:{guestEntry?:boolean}){
  <main className="wrap" key={page+course}>
  {!modal&&errorBox}
  {page==='classes'&&<>
- <div className="heading"><div><h1>My classes</h1><p>{d.courses.length} {d.courses.length===1?'course':'courses'} <b>·</b> {d.people.length} {d.people.length===1?'student':'students'}</p></div>
- <div className="tools">{find}<div className="toggle"><button aria-label="Grid view" aria-pressed={!list} onClick={()=>layout(false)}><LayoutGrid/></button><button aria-label="List view" aria-pressed={list} onClick={()=>layout(true)}><List/></button></div></div>
- <button id="add" className={guest?"primary guestCourse":"primary"} onClick={()=>{paint(d.courses.length%6);dialog('newCourse')}}><Plus/>Add course</button></div>
+ <div className={guest?"heading welcomeHeading":"heading"}><div><h1>My classes</h1><p>{d.courses.length} {d.courses.length===1?'course':'courses'} <b>·</b> {d.people.length} {d.people.length===1?'student':'students'}</p></div>
+ {!guest&&<div className="tools">{find}<div className="toggle"><button aria-label="Grid view" aria-pressed={!list} onClick={()=>layout(false)}><LayoutGrid/></button><button aria-label="List view" aria-pressed={list} onClick={()=>layout(true)}><List/></button></div></div>}
+ <button id="add" className={guest?"primary guestCourse":"primary"} onClick={()=>{paint(d.courses.length%6);dialog('newCourse')}}><Plus/>Add course</button>
+ {guest&&<div className="welcomeLine" role="status" aria-live="polite">
+ {ready&&(greeting?<strong>Heyy there! <span aria-hidden="true">👋</span></strong>:
+ <button className="courseHint" onClick={()=>dialog('newCourse')}>Create your first course <ArrowUp aria-hidden="true" size={23}/></button>)}
+ </div>}</div>
  {d.courses.length>0&&<div style={{display:'flex',gap:8,marginBottom:12}}>
  {(['grade','name'] as const).map(key=>{
  const label=key==='grade'?'All classes':'All courses',value=key==='grade'?gradeFilter:courseFilter
