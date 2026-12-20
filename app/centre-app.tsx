@@ -267,7 +267,7 @@ export default function CentreApp({guestEntry=false}:{guestEntry?:boolean}){
  {page==='classes'&&<>
  <div className="heading"><div><h1>My classes</h1><p>{d.courses.length} {d.courses.length===1?'course':'courses'} <b>·</b> {d.people.length} {d.people.length===1?'student':'students'}</p></div>
  <div className="tools">{find}<div className="toggle"><button aria-label="Grid view" aria-pressed={!list} onClick={()=>layout(false)}><LayoutGrid/></button><button aria-label="List view" aria-pressed={list} onClick={()=>layout(true)}><List/></button></div></div>
- <button id="add" className="primary" onClick={()=>{paint(d.courses.length%6);dialog('newCourse')}}><Plus/>Add course</button></div>
+ <button id="add" className={guest?"primary guestCourse":"primary"} onClick={()=>{paint(d.courses.length%6);dialog('newCourse')}}><Plus/>Add course</button></div>
  {d.courses.length>0&&<div style={{display:'flex',gap:8,marginBottom:12}}>
  {(['grade','name'] as const).map(key=>{
  const label=key==='grade'?'All classes':'All courses',value=key==='grade'?gradeFilter:courseFilter
@@ -288,9 +288,10 @@ export default function CentreApp({guestEntry=false}:{guestEntry?:boolean}){
  <div className="foot">{count>0&&<span className="faces">{members.slice(0,3).map((r,i)=><Avatar key={r.p.id} name={r.p.name} n={i+c.art}/>)}</span>}<span>{count} {count===1?'student':'students'}</span>
  {count>0&&<span className={'state '+(due?'orange':'green')}>{due?<><i/>{due} pending</>:<><CheckCheck/>All paid</>}</span>}</div>
  </button>})}{!d.courses.length&&(guest?<section className="guestStart">
- <QuickDemo/>
+ <div className="guestIcons" aria-hidden="true"><span><UserRound/></span><span><BookOpen/></span><span><IndianRupee/></span></div>
  <h2>Who do you teach?</h2>
- <p>Add a course above or start with one student to track fees and send WhatsApp reminders.</p>
+ <p>Start with one student. Track fees and send WhatsApp reminders.</p>
+ <QuickDemo/>
  <button className="secondary full" onClick={()=>dialog('new')}><UserRoundPlus/>Add student</button>
  <small>Start for free. Choose a username when you save.</small>
  </section>:empty('Add your first course to get started.'))}</div>
@@ -383,8 +384,8 @@ export default function CentreApp({guestEntry=false}:{guestEntry?:boolean}){
  {modal==='replay'&&<><p>Use the help icon on any page to see its tips again.</p><button className="primary full" onClick={()=>run(async()=>{if(account)await save({...d,seen:[]});cancel();help(true);tourSet('profile')})}>{account?'Restart all page tours':'Show profile tour'}</button></>}
  </Dialog>}
  {draft&&<Dialog title="Save your work" student={false} close={busy?undefined:resume}>
- <div className="reserve"><strong>One step · Completely free</strong>
- <p>Reserve your username and choose a password to access your classes from any device. No credit card needed.</p></div>
+ <div className="reserve"><strong><Check size={17}/>One step · Completely free</strong>
+ <p>Choose a username and password to save {draft.people.length?'your student and course':draft.courses.length?'your course':'your profile'} and access it on any device. No credit card needed.</p></div>
  {errorBox}{signupForm}
  <button disabled={busy} className="secondary full" onClick={resume}>Back to editing</button>
  </Dialog>}
