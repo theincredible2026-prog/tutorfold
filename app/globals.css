@@ -661,7 +661,8 @@ dialog.quickView{margin:auto;padding:14px;border:0;border-radius:22px;width:min(
 .joinPanel p{margin-bottom:10px}
 }
 .guestStart{grid-column:1/-1;text-align:center;background:white;border:1px solid #e6e5f5;border-radius:24px;padding:22px 18px;display:grid;justify-items:center;gap:12px;color:#1a2040}
-.guestStart>div{width:96px;height:85px;position:relative;--accent:#5d48d9;--tint:#edebff;--bloom:#d2cbff}
+.watchDemo{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;background:#efecff;color:#5034c5;padding:0 18px;border-radius:24px;font-weight:650;font-size:15px}
+.watchDemo:active{background:#e3ddff}
 .guestStart svg{max-width:100%;max-height:100%}
 .guestStart p,.reserve p{color:#535970;line-height:1.5;font-size:15px}
 .guestStart small{color:#246653;line-height:1.5}
