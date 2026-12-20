@@ -22,3 +22,8 @@ console.log('Classfold database tables are ready')
 await sql`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS self_registered BOOLEAN NOT NULL DEFAULT FALSE`
 await sql`ALTER TABLE accounts ALTER COLUMN created_at SET DEFAULT CURRENT_TIMESTAMP`
 await sql`CREATE TABLE IF NOT EXISTS signup_limits (client TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires TIMESTAMPTZ NOT NULL)`
+await sql`CREATE TABLE IF NOT EXISTS funnel (
+ visit uuid PRIMARY KEY, started timestamptz NOT NULL DEFAULT now(),
+ source text NOT NULL, entry text NOT NULL, events text[] NOT NULL)`
+await sql`CREATE INDEX IF NOT EXISTS funnel_started ON funnel(started)`
+await sql`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS signup_visit uuid`

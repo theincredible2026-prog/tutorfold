@@ -47,6 +47,19 @@ export async function POST(req:Request){
    jar.set(cookieName,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400})
    return reply({admin:true})
   }
+  if(action==='analytics'){
+   if(!admin)return fail('Operator access required',403)
+   const metrics=await db`WITH visits AS (
+    SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date-(f.started AT TIME ZONE 'Asia/Kolkata')::date AS age,
+    f.entry,f.source,f.events, a.username IS NOT NULL AS registered,
+    coalesce(jsonb_array_length(a.data->'courses')>0,false) AS course,
+    coalesce(jsonb_array_length(a.data->'people')>0,false) AS student
+    FROM funnel f LEFT JOIN accounts a ON a.signup_visit=f.visit AND a.self_registered
+    WHERE f.started>now()-interval '30 days')
+    SELECT age,entry,source,events,registered,course,student,count(*)::int AS n
+    FROM visits GROUP BY 1,2,3,4,5,6,7`
+   return reply({metrics})
+  }
   if(['create','reset','list'].includes(action)){
    if(!admin)return fail('Operator access required',403)
    if(action==='list'){

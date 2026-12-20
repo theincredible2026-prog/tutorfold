@@ -33,6 +33,19 @@ export async function POST(req:Request){
   const origin=req.headers.get('origin')
   if(req.headers.get('x-classfold')!=='1'||req.headers.get('sec-fetch-site')==='cross-site'||origin&&new URL(origin).host!==req.headers.get('host'))return fail('Invalid request',403)
   const body=await req.json() as Record<string,any>,action=String(body.action||''),now=Date.now(),db=sql()
+  if(action==='event'){
+   const parsed=z.object({
+    visit:z.string().uuid(),entry:z.enum(['Home','Demo']),
+    source:z.enum(['Instagram','Facebook','Meta','Other','Direct']),
+    event:z.enum(['visit','played','skip','ended','fallback','form','typing','submit','taken','invalid','limited','server','network','loadError','signIn','badName','badPassword','badCentre'])
+   }).safeParse(body)
+   if(!parsed.success)return fail('Invalid event')
+   const {visit,entry,source,event}=parsed.data
+   await db`INSERT INTO funnel(visit,entry,source,events) VALUES(${visit},${entry},${source},ARRAY[${event}::text])
+    ON CONFLICT(visit) DO UPDATE SET events=array_append(funnel.events,${event}::text)
+    WHERE NOT (${event}::text=ANY(funnel.events))`
+   return reply({})
+  }
   const jar=await cookies(),raw=jar.get(cookieName)?.value||'',visitor=raw?tokenHash(raw):''
   const sessions=visitor?await db`SELECT username,admin FROM sessions WHERE token_hash=${visitor} AND admin=FALSE AND expires>${now}`:[]
   const session=sessions[0] as {username:string|null,admin:boolean}|undefined
@@ -56,8 +69,8 @@ export async function POST(req:Request){
    const data={name:centre.data,owner:username,phone:'',people:[],courses:[],links:[],seen:[]}
    const token=randomBytes(32).toString('base64url')
    const added=await db`WITH created AS (
-    INSERT INTO accounts(username,digest,temporary,data,self_registered)
-    VALUES(${username},${await hash(password)},FALSE,${JSON.stringify(data)}::jsonb,TRUE)
+    INSERT INTO accounts(username,digest,temporary,data,self_registered,signup_visit)
+    VALUES(${username},${await hash(password)},FALSE,${JSON.stringify(data)}::jsonb,TRUE,${z.string().uuid().safeParse(body.visit).success?body.visit:null})
     ON CONFLICT DO NOTHING RETURNING username
    ) INSERT INTO sessions(token_hash,username,admin,expires)
    SELECT ${tokenHash(token)},username,FALSE,${now+86400000}::bigint FROM created RETURNING username`

@@ -9,8 +9,25 @@ import {today,shift,fmt,money,demo,bills,Data} from './model'
 const id=()=>crypto.randomUUID()
 const match=(q:string,...s:string[])=>s.join(' ').toLowerCase().includes(q.trim().toLowerCase())
 const totals=(a:number[])=>a.reduce((s,v)=>s+v,0)
+let visitId=''
+const sent=new Set<string>()
+function track(event:string){
+ try{
+  if(sent.has(event))return
+  if(!visitId)visitId=crypto.randomUUID()
+  const q=new URLSearchParams(location.search)
+  const tag=q.get('utm_source')?.toLowerCase()
+  const ref=document.referrer?new URL(document.referrer).hostname:''
+  const source=tag==='instagram'||tag==='ig'||/Instagram/i.test(navigator.userAgent)||ref.endsWith('instagram.com')?'Instagram':
+    tag==='facebook'||tag==='fb'||ref.endsWith('facebook.com')?'Facebook':q.has('fbclid')||tag==='meta'?'Meta':ref||tag?'Other':'Direct'
+  const entry=location.pathname.startsWith('/demo')?'Demo':'Home'
+  sent.add(event)
+  void fetch('/api/centre',{method:'POST',headers:{'Content-Type':'application/json','x-classfold':'1'},body:JSON.stringify({action:'event',visit:visitId,event,entry,source}),keepalive:true}).catch(()=>{})
+ }catch{}
+}
 async function api(action:string,body:object={}){
  const r=await fetch('/api/centre',{method:'POST',headers:{'Content-Type':'application/json','x-classfold':'1'},body:JSON.stringify({action,...body})})
+ if(action==='signup'&&!r.ok)track(r.status===409?'taken':r.status===429?'limited':r.status>=500?'server':'invalid')
  const o:any=await r.json()
  if(r.status===401&&action!=='login')location.replace('/')
  if(!r.ok)throw new Error(o.error||'Could not save. Please try again.')
@@ -40,15 +57,15 @@ function Overview({finish}:{finish:()=>void}){
  useEffect(()=>{
   const video=clip.current!
   let active=true
-  const stop=()=>{if(active)finish()}
+  const stop=()=>{if(active){track('fallback');finish()}}
   const timer=setTimeout(stop,7500)
   video.muted=true
   video.play().catch(stop)
   return ()=>{active=false;clearTimeout(timer)}
  },[])
  return <div className="quickView">
- <video ref={clip} src="/overview.mp4" muted playsInline onEnded={finish} onError={finish} aria-label="Sample classes, student lists, fee tracking, WhatsApp reminders and recorded payments"/>
- <button className="primary full" onClick={finish}>Skip to free signup →</button>
+ <video ref={clip} src="/overview.mp4" muted playsInline onPlaying={()=>track('played')} onEnded={()=>{track('ended');finish()}} onError={()=>{track('fallback');finish()}} aria-label="Sample classes, student lists, fee tracking, WhatsApp reminders and recorded payments"/>
+ <button className="primary full" onClick={()=>{track('skip');finish()}}>Skip to free signup →</button>
  <p>Full access · No credit card required</p>
  </div>
 }
@@ -57,6 +74,7 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  const [intro,setIntro]=useState(signupFirst)
  useEffect(()=>{
   if(!signupFirst)return
+  track('visit')
   try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('introSeen'))setIntro(false)}catch{}
  },[signupFirst])
  function finishIntro(){setIntro(false);try{sessionStorage.setItem('introSeen','1')}catch{}}
@@ -115,7 +133,7 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  }
  useEffect(()=>{
  let alive=true
- api('load').then(o=>{if(alive)enter(o)}).catch(()=>{if(alive){dialog(signupFirst?'signup':'login');err('Unable to connect. Try signing in again.')}}).finally(()=>{if(alive)readySet(true)})
+ api('load').then(o=>{if(alive)enter(o)}).catch(()=>{if(alive){track('loadError');dialog(signupFirst?'signup':'login');err('Unable to connect. Try signing in again.')}}).finally(()=>{if(alive)readySet(true)})
  const clock=setInterval(()=>setNow(today()),30000)
  return ()=>{alive=false;clearInterval(clock)}
  },[])
@@ -144,7 +162,10 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  const v=Object.fromEntries(Array.from(new FormData(e.currentTarget),([k,x])=>[k,String(x).trim()])) as Record<string,string>
  run(async()=>{
  const nd=structuredClone(d)
- if(modal==='signup'){enter(await api('signup',v));window.history.replaceState(null,'','/');return}
+ if(modal==='signup'){
+ track('typing');track('submit')
+ try{enter(await api('signup',{...v,visit:visitId}))}catch(e){if(e instanceof TypeError||e instanceof SyntaxError)track('network');throw e}
+ window.history.replaceState(null,'','/');return}
  if(modal==='login'){enter(await api('login',v));return}
  if(modal==='change'){
  if(v.new!==v.confirm)throw Error('The passwords do not match.')
@@ -205,14 +226,15 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
    {label:'Pending', amount:totals(pending.map(r=>r.balance)), detail:'Due today or overdue', Icon:Clock3},
    {label:'Upcoming', amount:totals(upcoming.map(r=>r.next.balance)), detail:'Next 7 days', Icon:CalendarDays}
  ]
- const signupForm=form(<>
+ useEffect(()=>{if(ready&&!account&&modal==='signup'&&(!signupFirst||!intro))track('form')},[ready,account,modal,signupFirst,intro])
+ const signupForm=<form onSubmit={submit} onInput={()=>track('typing')} onInvalidCapture={e=>track((e.target as HTMLInputElement).name==='password'?'badPassword':(e.target as HTMLInputElement).name==='username'?'badName':'badCentre')}>
  <Field label="Tuition centre name" k="name"/>
  <label>Account name<input name="username" required autoCapitalize="none" autoComplete="username" maxLength={40} minLength={3} placeholder="e.g. brightminds"/></label>
  <label>Password<input name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" placeholder="At least 10 characters"/></label>
- </>,signupFirst?'Create my free account →':'Create account')
+ {confirm(signupFirst?'Create my free account →':'Create account')}</form>
  if(signupFirst&&!account)return <div className="joinPage">
  <div className="joinWrap">
- <div className="joinTop"><span className="logo"><img src="/favicon.svg" alt=""/>Classfold</span><a href="/">Sign in →</a></div>
+ <div className="joinTop"><span className="logo"><img src="/favicon.svg" alt=""/>Classfold</span><a href="/" onClick={()=>track('signIn')}>Sign in →</a></div>
  {intro?<Overview finish={finishIntro}/>:<div className="joinBody">
  <h1>Your classes and fees,<br/><span>all in one place.</span></h1>
  <p>Manage batches, track payments and remind parents on WhatsApp.</p>

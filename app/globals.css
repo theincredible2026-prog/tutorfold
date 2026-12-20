@@ -640,3 +640,12 @@ body:has(.lockedScreen) dialog::backdrop{backdrop-filter:none;background:#171830
 .replayClip{display:flex;margin:auto;min-height:44px;font-size:14px}
 .joinBody{animation:joinIn .36s ease-out}
 @keyframes joinIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.insights{display:grid;gap:12px;font-size:14px}
+.insights .row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 0}
+.insights select{min-width:0;padding:7px;flex:1}
+.insights button{color:#254bc0}
+.insights .rate{padding:18px;background:#edf4ff;color:#193568;border-radius:18px}
+.insights .rate strong{font-size:32px}
+.insights progress{width:100%;accent-color:#394fc7;height:10px}
+.insights h3{font-size:16px;margin:14px 0 6px}
+.insights small{line-height:1.5;color:#54627b}
