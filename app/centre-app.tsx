@@ -52,32 +52,32 @@ function Dialog({title,children,close,student,back}:{title:string,children:React
  </dialog>
 }
 const titles:Record<string,string>={newCourse:'Add course',editCourse:'Edit course',choose:'Add student',new:'New student',existing:'Existing student',edit:'Edit student',student:'Student profile',pay:'Record fees paid',signup:'Create account',login:'Centre sign in',change:'Change password',profile:'Centre details',alerts:'Fee reminders',replay:'Replay tutorials'}
-function Overview({finish}:{finish:()=>void}){
+function Overview(){
+ const box=useRef<HTMLDialogElement>(null)
  const clip=useRef<HTMLVideoElement>(null)
- useEffect(()=>{
+ const [failed,fail]=useState(false)
+ function close(){
+  track('skip')
+  box.current?.close()
+ }
+ return <>
+ <button type="button" className="replayClip" onClick={()=>{
   const video=clip.current!
-  let active=true
-  const stop=()=>{if(active){track('fallback');finish()}}
-  const timer=setTimeout(stop,7500)
-  video.muted=true
-  video.play().catch(stop)
-  return ()=>{active=false;clearTimeout(timer)}
- },[])
- return <div className="quickView">
- <video ref={clip} src="/overview.mp4" muted playsInline onPlaying={()=>track('played')} onEnded={()=>{track('ended');finish()}} onError={()=>{track('fallback');finish()}} aria-label="Sample classes, student lists, fee tracking, WhatsApp reminders and recorded payments"/>
- <button className="primary full" onClick={()=>{track('skip');finish()}}>Skip to free signup →</button>
- <p>Full access · No credit card required</p>
- </div>
+  fail(false)
+  box.current?.showModal()
+  video.load()
+  video.play().catch(e=>{if(e.name!=='AbortError'&&box.current?.open)track('fallback')})
+ }}>▷ Watch a 6-second preview</button>
+ <dialog ref={box} className="quickView" aria-label="Classfold preview" onClose={()=>clip.current?.pause()}>
+ <video ref={clip} src="/overview.mp4" preload="none" controls muted playsInline onPlaying={()=>track('played')} onEnded={()=>{track('ended');box.current?.close()}} onError={()=>{track('fallback');fail(true)}} aria-label="Sample classes, student lists, fee tracking and WhatsApp reminders"/>
+ {failed&&<p role="status">Preview unavailable. You can still sign up.</p>}
+ <button type="button" className="primary full" onClick={close}>Back to signup</button>
+ </dialog>
+ </>
 }
 
 export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
- const [intro,setIntro]=useState(signupFirst)
- useEffect(()=>{
-  if(!signupFirst)return
-  track('visit')
-  try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('introSeen'))setIntro(false)}catch{}
- },[signupFirst])
- function finishIntro(){setIntro(false);try{sessionStorage.setItem('introSeen','1')}catch{}}
+ useEffect(()=>{if(signupFirst)track('visit')},[signupFirst])
  const [now,setNow]=useState(today),[d,set]=useState<Data>(()=>demo(now)),[account,setAccount]=useState(''),[version,ver]=useState(0),[ready,readySet]=useState(false)
  const [page,go]=useState('classes'),[course,select]=useState(''),[student,open]=useState(''),[modal,show]=useState(''),[error,err]=useState(''),[msg,say]=useState(''),[busy,wait]=useState(false),[forced,force]=useState(false),[tour,tourSet]=useState(''),[manual,help]=useState(false)
  const [query,search]=useState(''),[picker,pick]=useState(''),[chosen,choose]=useState(''),[list,layout]=useState(false),[art,paint]=useState(0),[filter,filterBy]=useState('Pending'),[which,scope]=useState(''),[month,monthSet]=useState(now.slice(0,7)),[due,billing]=useState('')
@@ -159,6 +159,7 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  function tourNow(){help(true);tourSet(screen)}
  function submit(e:FormEvent<HTMLFormElement>){
  e.preventDefault()
+ if(!ready)return
  const v=Object.fromEntries(Array.from(new FormData(e.currentTarget),([k,x])=>[k,String(x).trim()])) as Record<string,string>
  run(async()=>{
  const nd=structuredClone(d)
@@ -218,7 +219,7 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  const empty=(text:string)=><div className="empty"><BookOpen/>{text}</div>
  const btn=(label:string,fn:()=>void,icon:ReactNode,desc?:string)=><button className="item" onClick={fn}>{icon}<span className="grow">{label}{desc&&<small>{desc}</small>}</span><ChevronRight/></button>
  const errorBox=error&&<div className="error" role="alert">{error}</div>
- const confirm=(label:string)=><button type="submit" className="primary full" disabled={busy||modal==='existing'&&!chosen}>{busy?'Please wait…':label}</button>
+ const confirm=(label:string)=><button type="submit" className="primary full" disabled={!ready||busy||modal==='existing'&&!chosen}>{busy?'Please wait…':label}</button>
  const form=(children:ReactNode,label:string)=><form onSubmit={submit}>{children}{confirm(label)}</form>
  const centreFields=(edit:boolean)=><><Field k="name" label="Tuition centre" value={edit?d.name:''} hint="Centre name"/><Field k="owner" label="Owner name" value={edit?d.owner:''}/><Field k="phone" label="Contact number (optional)" type="tel" value={edit?d.phone:''} optional/></>
  const metrics=[
@@ -226,27 +227,27 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
    {label:'Pending', amount:totals(pending.map(r=>r.balance)), detail:'Due today or overdue', Icon:Clock3},
    {label:'Upcoming', amount:totals(upcoming.map(r=>r.next.balance)), detail:'Next 7 days', Icon:CalendarDays}
  ]
- useEffect(()=>{if(ready&&!account&&modal==='signup'&&(!signupFirst||!intro))track('form')},[ready,account,modal,signupFirst,intro])
+ useEffect(()=>{if(!account&&(signupFirst||(ready&&modal==='signup')))track('form')},[ready,account,modal,signupFirst])
  const signupForm=<form onSubmit={submit} onInput={()=>track('typing')} onInvalidCapture={e=>track((e.target as HTMLInputElement).name==='password'?'badPassword':(e.target as HTMLInputElement).name==='username'?'badName':'badCentre')}>
  <Field label="Tuition centre name" k="name"/>
  <label>Account name<input name="username" required autoCapitalize="none" autoComplete="username" maxLength={40} minLength={3} placeholder="e.g. brightminds"/></label>
  <label>Password<input name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" placeholder="At least 10 characters"/></label>
- {confirm(signupFirst?'Create my free account →':'Create account')}</form>
+ {confirm(signupFirst?'Create My Free Account →':'Create account')}</form>
  if(signupFirst&&!account)return <div className="joinPage">
  <div className="joinWrap">
  <div className="joinTop"><span className="logo"><img src="/favicon.svg" alt=""/>Classfold</span><a href="/" onClick={()=>track('signIn')}>Sign in →</a></div>
- {intro?<Overview finish={finishIntro}/>:<div className="joinBody">
+ <div className="joinBody">
  <h1>Your classes and fees,<br/><span>all in one place.</span></h1>
  <p>Manage batches, track payments and remind parents on WhatsApp.</p>
  <div className="joinPanel">
  <h2>Create your free account</h2>
- <p>Get full access in under a minute.</p>
+ <p>Full access in under a minute. No credit card needed.</p>
  {errorBox}
- {ready?signupForm:<div aria-busy="true" role="status">Checking your session…</div>}
- <div className="noCard"><CheckCheck size={18}/>No credit card required</div>
+ {signupForm}
+ 
  </div>
- <button className="replayClip" onClick={()=>setIntro(true)}>↻ Replay the 6-second preview</button>
- </div>}
+ <Overview/>
+ </div>
  </div></div>
  return <><div inert={!ready||!account||forced} className={(page==='profile'?'screen-profile':'listScreen screen-'+page+(compact?' compact':''))+(!account||forced?' lockedScreen':'')}>
  <header><div className="wrap bar"><button className="logo" onClick={()=>nav('classes')}><img alt="" src="/favicon.svg"/>Classfold</button>
