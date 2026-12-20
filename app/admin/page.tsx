@@ -78,6 +78,7 @@ function Analytics({data,reload}:{data:Metric[],reload:()=>void}){
  <h3>Source · signups / visits</h3>
  {['Instagram','Facebook','Meta','Direct','Other'].map(source=><div className="row" key={source}>{source}<strong>{count(r=>r.source===source&&r.registered)} / {count(r=>r.source===source)}</strong></div>)}
  {guest&&<>
+ {details('Quick demo',{played:'Started watching',ended:'Watched to the end',skip:'Closed early',fallback:'Playback issue'})}
  {details('Actions per visit',{newCourse:'Add course',new:'Add student',fees:'Viewed fees',alerts:'Checked reminders',profileView:'Viewed profile',profile:'Edited profile',signIn:'Chose sign in',backToEdit:'Returned to draft',draftError:'Draft validation failed'})}
  <h3>After signup</h3>
  <div className="row">Has a course<strong>{count(r=>r.course)}</strong></div>
