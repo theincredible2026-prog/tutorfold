@@ -35,9 +35,9 @@ export async function POST(req:Request){
   const body=await req.json() as Record<string,any>,action=String(body.action||''),now=Date.now(),db=sql()
   if(action==='event'){
    const parsed=z.object({
-    visit:z.string().uuid(),entry:z.enum(['Home','Demo']),
+    visit:z.string().uuid(),entry:z.enum(['Home','Demo','Guest']),
     source:z.enum(['Instagram','Facebook','Meta','Other','Direct']),
-    event:z.enum(['visit','played','skip','ended','fallback','form','typing','submit','taken','invalid','limited','server','network','loadError','signIn','badName','badPassword','badCentre'])
+    event:z.enum(['newCourse','new','profile','profileView','fees','alerts','editing','draftError','saveIntent','backToEdit','visit','played','skip','ended','fallback','form','typing','submit','taken','invalid','limited','server','network','loadError','signIn','badName','badPassword','badCentre'])
    }).safeParse(body)
    if(!parsed.success)return fail('Invalid event')
    const {visit,entry,source,event}=parsed.data
@@ -62,11 +62,22 @@ export async function POST(req:Request){
    if(!centre.success)return fail('Enter a valid username.')
    if(username==='admin'||!/^[a-z0-9._-]{3,40}$/.test(username))return fail('Choose a different username using 3–40 letters, numbers, dots, dashes or underscores.')
    if(password.length<10||password.length>128)return fail('Use 10–128 characters for your password.')
+   // Only the first course, its optional enrolment, or a profile can be saved at signup.
+   const first=body.draft===undefined?null:dataSchema.safeParse({
+    ...body.draft,name:body.draft?.name||username,owner:body.draft?.owner||username,seen:[]
+   })
+   if(first){
+    if(!first.success)return fail('Go back and check your details.')
+    const {courses,people,links}=first.data
+    if(courses.length>1||people.length>1||links.length!==people.length||
+       links.some(l=>l.paid.length||l.course!==courses[0]?.id||l.student!==people[0]?.id))
+     return fail('Check the course and student details.')
+   }
    const client=tokenHash((process.env.CLASSFOLD_ADMIN_KEY||'')+(req.headers.get('x-vercel-forwarded-for')||req.headers.get('x-real-ip')||'local'))
    await db`DELETE FROM signup_limits WHERE expires<NOW()`
    const limit=await db`INSERT INTO signup_limits VALUES(${client},1,NOW()+interval '1 hour') ON CONFLICT(client) DO UPDATE SET attempts=signup_limits.attempts+1 RETURNING attempts`
    if(limit[0].attempts>12)return fail('Too many signup attempts. Try again in an hour.',429)
-   const data={name:centre.data,owner:username,phone:'',people:[],courses:[],links:[],seen:[]}
+   const data=first?.data??{name:centre.data,owner:username,phone:'',people:[],courses:[],links:[],seen:[]}
    const token=randomBytes(32).toString('base64url')
    const added=await db`WITH created AS (
     INSERT INTO accounts(username,digest,temporary,data,self_registered,signup_visit)
