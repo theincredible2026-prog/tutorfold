@@ -670,3 +670,29 @@ dialog.quickView{margin:auto;padding:14px;border:0;border-radius:22px;width:min(
 .reserve{background:#eff8f6;padding:14px;border-radius:16px;margin:10px 0 16px}
 .reserve strong{color:#09634d;font-size:14px}
 .reserve p{margin-top:6px}
+
+/* Brief cues leave the controls available throughout. */
+.guestStart{background:radial-gradient(ellipse 90% 145px at 50% 0,#edeaff,transparent),white;box-shadow:0 10px 32px #37257d09}
+.guestIcons{display:flex;align-items:center;justify-content:center;height:62px}
+.guestIcons span{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;box-shadow:0 5px 12px #33297915;border:2px solid white;background:#ffe7cf;color:#a74b0f;transform:translate(4px,4px) rotate(-14deg)}
+.guestIcons span:nth-child(2){width:56px;height:56px;border-radius:19px;background:linear-gradient(140deg,#917aff,#4f32d5);color:white;transform:translateY(-3px);z-index:1}
+.guestIcons span:last-child{background:#c8f5e4;color:#087052;transform:translate(-4px,4px) rotate(14deg)}
+.guestStart .watchDemo{background:#ede9ff;color:#4425ba}
+.reserve strong{display:flex;align-items:center;gap:7px}
+.reserve strong svg{color:white;background:#087254;border-radius:50%;padding:2px}
+@media(max-height:700px){.guestStart{padding:14px;gap:9px}.guestIcons{display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .guestIcons span{animation:fanOpen .56s cubic-bezier(.2,.85,.3,1.35) .15s backwards}
+ .guestIcons span:last-child{animation-delay:.24s}
+ .guestIcons span:nth-child(2){animation-delay:0s}
+ .watchDemo{animation:demoHalo 1.35s ease-out .65s 2}
+ .guestStart .secondary,.reserve{animation:softLift .38s ease-out}
+ .guestCourse,.reserve~form .primary{position:relative;overflow:hidden}
+ .guestCourse::after,.reserve~form .primary::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 31%,#ffffff52,transparent 69%);transform:translateX(-110%);animation:lightSweep .95s ease-in-out .7s}
+ .reserve strong svg{animation:fanOpen .48s ease-out .1s backwards}
+ .watchDemo:active,.guestStart .secondary:active{transform:scale(.97)}
+}
+@keyframes fanOpen{from{opacity:0;transform:translateY(10px) scale(.6)}}
+@keyframes demoHalo{from{box-shadow:0 0 0 0 #7854ff42}to{box-shadow:0 0 0 10px #7854ff00}}
+@keyframes softLift{from{opacity:.55;transform:translateY(6px)}}
+@keyframes lightSweep{to{transform:translateX(110%)}}
