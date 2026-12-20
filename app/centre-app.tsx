@@ -35,7 +35,31 @@ function Dialog({title,children,close,student,back}:{title:string,children:React
  </dialog>
 }
 const titles:Record<string,string>={newCourse:'Add course',editCourse:'Edit course',choose:'Add student',new:'New student',existing:'Existing student',edit:'Edit student',student:'Student profile',pay:'Record fees paid',signup:'Create account',login:'Centre sign in',change:'Change password',profile:'Centre details',alerts:'Fee reminders',replay:'Replay tutorials'}
+function Overview({finish}:{finish:()=>void}){
+ const clip=useRef<HTMLVideoElement>(null)
+ useEffect(()=>{
+  const video=clip.current!
+  let active=true
+  const stop=()=>{if(active)finish()}
+  const timer=setTimeout(stop,7500)
+  video.muted=true
+  video.play().catch(stop)
+  return ()=>{active=false;clearTimeout(timer)}
+ },[])
+ return <div className="quickView">
+ <video ref={clip} src="/overview.mp4" muted playsInline onEnded={finish} onError={finish} aria-label="Sample classes, student lists, fee tracking, WhatsApp reminders and recorded payments"/>
+ <button className="primary full" onClick={finish}>Skip to free signup →</button>
+ <p>Full access · No credit card required</p>
+ </div>
+}
+
 export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
+ const [intro,setIntro]=useState(signupFirst)
+ useEffect(()=>{
+  if(!signupFirst)return
+  try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('introSeen'))setIntro(false)}catch{}
+ },[signupFirst])
+ function finishIntro(){setIntro(false);try{sessionStorage.setItem('introSeen','1')}catch{}}
  const [now,setNow]=useState(today),[d,set]=useState<Data>(()=>demo(now)),[account,setAccount]=useState(''),[version,ver]=useState(0),[ready,readySet]=useState(false)
  const [page,go]=useState('classes'),[course,select]=useState(''),[student,open]=useState(''),[modal,show]=useState(''),[error,err]=useState(''),[msg,say]=useState(''),[busy,wait]=useState(false),[forced,force]=useState(false),[tour,tourSet]=useState(''),[manual,help]=useState(false)
  const [query,search]=useState(''),[picker,pick]=useState(''),[chosen,choose]=useState(''),[list,layout]=useState(false),[art,paint]=useState(0),[filter,filterBy]=useState('Pending'),[which,scope]=useState(''),[month,monthSet]=useState(now.slice(0,7)),[due,billing]=useState('')
@@ -189,15 +213,18 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  if(signupFirst&&!account)return <div className="joinPage">
  <div className="joinWrap">
  <div className="joinTop"><span className="logo"><img src="/favicon.svg" alt=""/>Classfold</span><a href="/">Sign in →</a></div>
- <h1>Your tuition centre,<br/><span>in your pocket.</span></h1>
- <p>Organise your batches, track fees and remind parents on WhatsApp.</p>
+ {intro?<Overview finish={finishIntro}/>:<div className="joinBody">
+ <h1>Your classes and fees,<br/><span>all in one place.</span></h1>
+ <p>Manage batches, track payments and remind parents on WhatsApp.</p>
  <div className="joinPanel">
- <h2>Get full access for free</h2>
- <p>Set up your account in under a minute.</p>
+ <h2>Create your free account</h2>
+ <p>Get full access in under a minute.</p>
  {errorBox}
  {ready?signupForm:<div aria-busy="true" role="status">Checking your session…</div>}
+ <div className="noCard"><CheckCheck size={18}/>No credit card required</div>
  </div>
- <p className="joinFoot">Already have an account? <a href="/">Sign in</a></p>
+ <button className="replayClip" onClick={()=>setIntro(true)}>↻ Replay the 6-second preview</button>
+ </div>}
  </div></div>
  return <><div inert={!ready||!account||forced} className={(page==='profile'?'screen-profile':'listScreen screen-'+page+(compact?' compact':''))+(!account||forced?' lockedScreen':'')}>
  <header><div className="wrap bar"><button className="logo" onClick={()=>nav('classes')}><img alt="" src="/favicon.svg"/>Classfold</button>

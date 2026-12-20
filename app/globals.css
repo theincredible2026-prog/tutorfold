@@ -627,3 +627,16 @@ body:has(.lockedScreen) dialog::backdrop{backdrop-filter:none;background:#171830
 .joinPanel button{min-height:50px;margin-top:4px}
 .joinFoot{text-align:center}
 .joinTop .logo{display:inline-flex;align-items:center;gap:7px}
+.joinPage{background:linear-gradient(155deg,#f8fbff,#edf4ff 60%,#f2f9f9);color:#102849;padding-top:max(18px,env(safe-area-inset-top))}
+.joinPage h1{margin:24px 0 9px}
+.joinPage h1 span,.joinPage a,.replayClip{color:#294ab9}
+.joinPage p{color:#485e77}
+.joinPanel{border:1px solid #d9e4ef;box-shadow:0 12px 32px #12396e0d;margin:18px 0 8px}
+.joinPanel input{border:1px solid #c6d4e4;border-radius:12px;background:#fbfdff}
+.joinPage .primary{background:#214bc1;color:white;border-radius:13px;min-height:50px;box-shadow:0 4px 9px #174caf21}
+.noCard,.quickView p{display:flex;justify-content:center;align-items:center;gap:6px;color:#086449;font-size:13px;font-weight:600;margin-top:14px}
+.quickView{padding-top:18px}
+.quickView video{display:block;aspect-ratio:3/4;width:min(100%,calc(75dvh - 150px));margin:0 auto 18px;border-radius:24px;background:#eef4ff}
+.replayClip{display:flex;margin:auto;min-height:44px;font-size:14px}
+.joinBody{animation:joinIn .36s ease-out}
+@keyframes joinIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
