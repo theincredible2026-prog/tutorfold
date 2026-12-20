@@ -20,7 +20,7 @@ function track(event:string){
   const ref=document.referrer?new URL(document.referrer).hostname:''
   const source=tag==='instagram'||tag==='ig'||/Instagram/i.test(navigator.userAgent)||ref.endsWith('instagram.com')?'Instagram':
     tag==='facebook'||tag==='fb'||ref.endsWith('facebook.com')?'Facebook':q.has('fbclid')||tag==='meta'?'Meta':ref||tag?'Other':'Direct'
-  const entry=location.pathname.startsWith('/demo')?'Demo':'Home'
+  const entry=location.pathname.startsWith('/demo')?'Guest':'Home'
   sent.add(event)
   void fetch('/api/centre',{method:'POST',headers:{'Content-Type':'application/json','x-classfold':'1'},body:JSON.stringify({action:'event',visit:visitId,event,entry,source}),keepalive:true}).catch(()=>{})
  }catch{}
@@ -52,33 +52,10 @@ function Dialog({title,children,close,student,back}:{title:string,children:React
  </dialog>
 }
 const titles:Record<string,string>={newCourse:'Add course',editCourse:'Edit course',choose:'Add student',new:'New student',existing:'Existing student',edit:'Edit student',student:'Student profile',pay:'Record fees paid',signup:'Create account',login:'Centre sign in',change:'Change password',profile:'Centre details',alerts:'Fee reminders',replay:'Replay tutorials'}
-function Overview(){
- const box=useRef<HTMLDialogElement>(null)
- const clip=useRef<HTMLVideoElement>(null)
- const [failed,fail]=useState(false)
- function close(){
-  track('skip')
-  box.current?.close()
- }
- return <>
- <button type="button" className="replayClip" onClick={()=>{
-  const video=clip.current!
-  fail(false)
-  box.current?.showModal()
-  video.load()
-  video.play().catch(e=>{if(e.name!=='AbortError'&&box.current?.open)track('fallback')})
- }}>▷ Watch a 6-second preview</button>
- <dialog ref={box} className="quickView" aria-label="Classfold preview" onClose={()=>clip.current?.pause()}>
- <video ref={clip} src="/overview.mp4" preload="none" controls muted playsInline onPlaying={()=>track('played')} onEnded={()=>{track('ended');box.current?.close()}} onError={()=>{track('fallback');fail(true)}} aria-label="Sample classes, student lists, fee tracking and WhatsApp reminders"/>
- {failed&&<p role="status">Preview unavailable. You can still sign up.</p>}
- <button type="button" className="primary full" onClick={close}>Back to signup</button>
- </dialog>
- </>
-}
-
-export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
- useEffect(()=>{if(signupFirst)track('visit')},[signupFirst])
- const [now,setNow]=useState(today),[d,set]=useState<Data>(()=>demo(now)),[account,setAccount]=useState(''),[version,ver]=useState(0),[ready,readySet]=useState(false)
+const blank=():Data=>({courses:[],people:[],links:[],seen:[],name:'',owner:'',phone:''})
+export default function CentreApp({guestEntry=false}:{guestEntry?:boolean}){
+ const [draft,hold]=useState<Data|null>(null)
+ const [now,setNow]=useState(today),[d,set]=useState<Data>(()=>guestEntry?blank():demo(now)),[account,setAccount]=useState(''),[version,ver]=useState(0),[ready,readySet]=useState(false)
  const [page,go]=useState('classes'),[course,select]=useState(''),[student,open]=useState(''),[modal,show]=useState(''),[error,err]=useState(''),[msg,say]=useState(''),[busy,wait]=useState(false),[forced,force]=useState(false),[tour,tourSet]=useState(''),[manual,help]=useState(false)
  const [query,search]=useState(''),[picker,pick]=useState(''),[chosen,choose]=useState(''),[list,layout]=useState(false),[art,paint]=useState(0),[filter,filterBy]=useState('Pending'),[which,scope]=useState(''),[month,monthSet]=useState(now.slice(0,7)),[due,billing]=useState('')
  const pane=useRef<HTMLDivElement>(null)
@@ -95,6 +72,7 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
    setCompact(false)
  },[page,course,query,filter,month,which,list])
 
+ const guest=guestEntry&&!account
  const group=d.courses.find(c=>c.id===course)
  const rows=useMemo(()=>{
  const people=new Map(d.people.map(p=>[p.id,p])),courses=new Map(d.courses.map(c=>[c.id,c]))
@@ -123,17 +101,18 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  const collected=scoped.flatMap(r=>r.l.paid.filter(p=>p.date.startsWith(month)).map(p=>({r,...p}))).sort((a,b)=>b.date.localeCompare(a.date))
  const screen=modal==='student'?'student':modal?'':page
  const cancel=()=>{tourSet('');help(false);show('');err('')}
- function dialog(v:string){err('');pick('');choose('');show(v)}
- function nav(v:string,c=''){cancel();search('');go(v);select(c);pane.current?.scrollTo({top:0});setCompact(false);window.scrollTo({top:0})}
+ function dialog(v:string){if(guest&&['newCourse','new','profile','alerts'].includes(v))track(v);err('');pick('');choose('');show(v)}
+ function nav(v:string,c=''){if(guest&&['fees','profile'].includes(v))track(v==='fees'?'fees':'profileView');cancel();search('');go(v);select(c);pane.current?.scrollTo({top:0});setCompact(false);window.scrollTo({top:0})}
  function profile(key:string,date=''){open(key);billing(date);dialog('student')}
  function enter(o:any){
- if(signupFirst&&o.account)window.history.replaceState(null,'','/')
+ if(guestEntry&&!o.account)track('visit')
+ if(guestEntry&&o.account)window.history.replaceState(null,'','/')
  clearClasses()
- scope('');filterBy('Pending');force(!!o.temporary);setAccount(o.account||'');ver(o.version||0);set(o.data||demo(now));nav('classes');if(o.temporary)dialog('change');else if(!o.account)dialog(signupFirst||location.search==='?signup=1'?'signup':'login')
+ scope('');filterBy('Pending');force(!!o.temporary);setAccount(o.account||'');ver(o.version||0);set(o.data||(guestEntry?blank():demo(now)));nav('classes');if(o.temporary)dialog('change');else if(!o.account&&!guestEntry)dialog(location.search==='?signup=1'?'signup':'login')
  }
  useEffect(()=>{
  let alive=true
- api('load').then(o=>{if(alive)enter(o)}).catch(()=>{if(alive){track('loadError');dialog(signupFirst?'signup':'login');err('Unable to connect. Try signing in again.')}}).finally(()=>{if(alive)readySet(true)})
+ api('load').then(o=>{if(alive)enter(o)}).catch(()=>{if(alive){track('loadError');if(!guestEntry)dialog('login');err('Could not check your session. Please refresh if already signed in.')}}).finally(()=>{if(alive)readySet(true)})
  const clock=setInterval(()=>setNow(today()),30000)
  return ()=>{alive=false;clearInterval(clock)}
  },[])
@@ -145,7 +124,7 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  async function run(fn:()=>Promise<void>){
  if(busy)return
  wait(true);err('')
- try{await fn()}catch(e:any){err(e?.message||'Please try again.')}finally{wait(false)}
+ try{await fn()}catch(e:any){if(guest&&!draft)track('draftError');err(e?.message||'Please try again.')}finally{wait(false)}
  }
  async function save(data:Data){
 
@@ -163,6 +142,16 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  const v=Object.fromEntries(Array.from(new FormData(e.currentTarget),([k,x])=>[k,String(x).trim()])) as Record<string,string>
  run(async()=>{
  const nd=structuredClone(d)
+ if(draft){
+ track('typing');track('submit')
+ try{
+ const result=await api('signup',{...v,visit:visitId,draft})
+ hold(null);enter(result)
+ if(draft.courses.length)nav('class',draft.courses[0].id)
+ say('Account created. Your details are saved.')
+ }catch(e){if(e instanceof TypeError||e instanceof SyntaxError)track('network');throw e}
+ return
+ }
  if(modal==='signup'){
  track('typing');track('submit')
  try{enter(await api('signup',{...v,visit:visitId}))}catch(e){if(e instanceof TypeError||e instanceof SyntaxError)track('network');throw e}
@@ -178,6 +167,7 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  const cap=(s:string)=>s.trim().replace(/\p{L}/u,ch=>ch.toLocaleUpperCase())
  const c={id:modal==='newCourse'?id():course,name:cap(v.name),grade:cap(v.grade),time:days.join(', ')+' · '+v.startTime+'–'+v.endTime,art}
  if(modal==='newCourse')nd.courses.unshift(c);else nd.courses=nd.courses.map(x=>x.id===course?c:x)
+ if(guest){hold(nd);track('saveIntent');return}
  await save(nd);clearClasses();nav('class',c.id);say('Course saved');return}
  if(modal==='profile'){
  if(!v.owner||!v.name)throw Error('Add a centre and owner name.')
@@ -195,15 +185,22 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  else nd.people.push(p)
  }else if(!available.some(p=>p.id===key))throw Error('Choose a student to enrol.')
  if(modal!=='edit'){
- const l={id:id(),student:key,course,start:v.start,amount:+v.amount,period:v.period,paid:[]}
+ if(guest){
+ if(!v.subject||!v.grade)throw Error('Enter a course and class for this student.')
+ nd.courses.push({id:id(),name:v.subject,grade:v.grade,time:'',art:0})
+ }
+ const l={id:id(),student:key,course:guest?nd.courses[0].id:course,start:v.start,amount:+v.amount,period:v.period,paid:[]}
  nd.links.unshift(l);open(l.id);billing('');search('')
  }
+ if(guest){hold(nd);track('saveIntent');return}
  await save(nd);dialog('student');return
  }else if(modal==='pay'&&selected){
  if(+v.amount>selected.balance||+v.amount<1)throw Error('Check the amount paid.')
  nd.links.find(l=>l.id===student)!.paid.unshift({amount:+v.amount,date:v.date,due:selected.due})
+ if(guest){hold(nd);track('saveIntent');return}
  await save(nd);billing('');dialog('student');say(money(+v.amount)+' paid');return
  }
+ if(guest){hold(nd);track('saveIntent');return}
  await save(nd);cancel();say('Changes saved')
  })
  }
@@ -220,40 +217,26 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  const btn=(label:string,fn:()=>void,icon:ReactNode,desc?:string)=><button className="item" onClick={fn}>{icon}<span className="grow">{label}{desc&&<small>{desc}</small>}</span><ChevronRight/></button>
  const errorBox=error&&<div className="error" role="alert">{error}</div>
  const confirm=(label:string)=><button type="submit" className="primary full" disabled={!ready||busy||modal==='existing'&&!chosen}>{busy?'Please wait…':label}</button>
- const form=(children:ReactNode,label:string)=><form onSubmit={submit}>{children}{confirm(label)}</form>
+ const form=(children:ReactNode,label:string)=><form onInput={()=>{if(guest)track('editing')}} onInvalidCapture={()=>{if(guest)track('draftError')}} onSubmit={submit}>{children}{confirm(label)}</form>
  const centreFields=(edit:boolean)=><><Field k="name" label="Tuition centre" value={edit?d.name:''} hint="Centre name"/><Field k="owner" label="Owner name" value={edit?d.owner:''}/><Field k="phone" label="Contact number (optional)" type="tel" value={edit?d.phone:''} optional/></>
  const metrics=[
    {label:'Collected', amount:totals(collected.map(x=>x.amount)), detail:new Date(month+'-01').toLocaleDateString('en-IN',{month:'long',year:'numeric'}), Icon:Wallet},
    {label:'Pending', amount:totals(pending.map(r=>r.balance)), detail:'Due today or overdue', Icon:Clock3},
    {label:'Upcoming', amount:totals(upcoming.map(r=>r.next.balance)), detail:'Next 7 days', Icon:CalendarDays}
  ]
- useEffect(()=>{if(!account&&(signupFirst||(ready&&modal==='signup')))track('form')},[ready,account,modal,signupFirst])
+ useEffect(()=>{if(draft||(!account&&ready&&modal==='signup'))track('form')},[ready,account,modal,draft])
  const signupForm=<form onSubmit={submit} onInput={()=>track('typing')} onInvalidCapture={e=>track((e.target as HTMLInputElement).name==='password'?'badPassword':'badName')}>
  <label>Username<input name="username" required autoCapitalize="none" autoComplete="username" maxLength={40} minLength={3} placeholder="e.g. priya_teaches"/></label>
  <label>Password<input name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" placeholder="At least 10 characters"/></label>
- {confirm(signupFirst?'Create My Free Account →':'Create account')}</form>
- if(signupFirst&&!account)return <div className="joinPage">
- <div className="joinWrap">
- <div className="joinTop"><span className="logo"><img src="/favicon.svg" alt=""/>Classfold</span><a href="/" onClick={()=>track('signIn')}>Sign in →</a></div>
- <div className="joinBody">
- <h1>Your classes and fees,<br/><span>all in one place.</span></h1>
- <p>Manage batches, track payments and remind parents on WhatsApp.</p>
- <div className="joinPanel">
- <h2>Create your free account</h2>
- <p>Full access in under a minute. No credit card needed.</p>
- {errorBox}
- {signupForm}
- 
- </div>
- <Overview/>
- </div>
- </div></div>
- return <><div inert={!ready||!account||forced} className={(page==='profile'?'screen-profile':'listScreen screen-'+page+(compact?' compact':''))+(!account||forced?' lockedScreen':'')}>
+ {confirm(draft?'Create free account & save':'Create account')}</form>
+ function resume(){hold(null);err('');track('backToEdit')}
+ return <><div inert={!ready||(!account&&!guestEntry)||forced} className={(page==='profile'?'screen-profile':'listScreen screen-'+page+(compact?' compact':''))+((!account&&!guestEntry)||forced?' lockedScreen':'')}>
  <header><div className="wrap bar"><button className="logo" onClick={()=>nav('classes')}><img alt="" src="/favicon.svg"/>Classfold</button>
  <div className="spacer"/>
+ {guest&&<a className="guestLogin" href="/" onClick={()=>track('signIn')}>Sign in</a>}
  <button className="icon help" aria-label="Page tutorial" onClick={tourNow}><CircleHelp/></button>
  <button className="icon bell" aria-label="Fee reminders" onClick={()=>dialog('alerts')}><Bell/>{rows.some(r=>r.balance>0)&&<i/>}</button>
- <span className="divider"/><button aria-label="Open profile" className="user" onClick={()=>nav('profile')}><span className="avatar owner">{initials(d.owner)}</span><span className="who">{d.owner}<small>{d.name}</small></span><ChevronDown/></button></div></header>
+ <span className="divider"/><button aria-label="Open profile" className="user" onClick={()=>nav('profile')}><span className="avatar owner">{initials(d.owner||'Guest')}</span><span className="who">{d.owner}<small>{d.name}</small></span><ChevronDown/></button></div></header>
  <main className="wrap" key={page+course}>
  {!modal&&errorBox}
  {page==='classes'&&<>
@@ -279,7 +262,13 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  <Art type={c.art}/><span className="grade">{c.grade}</span><h2>{c.name}</h2><span className="time"><Clock3/>{c.time||'Flexible schedule'}</span></div>
  <div className="foot">{count>0&&<span className="faces">{members.slice(0,3).map((r,i)=><Avatar key={r.p.id} name={r.p.name} n={i+c.art}/>)}</span>}<span>{count} {count===1?'student':'students'}</span>
  {count>0&&<span className={'state '+(due?'orange':'green')}>{due?<><i/>{due} pending</>:<><CheckCheck/>All paid</>}</span>}</div>
- </button>})}{!d.courses.length&&empty('Add your first course to get started.')}</div>
+ </button>})}{!d.courses.length&&(guest?<section className="guestStart">
+ <div><Art type={1}/></div>
+ <h2>Who do you teach?</h2>
+ <p>Add a course above or start with one student to track fees and send WhatsApp reminders.</p>
+ <button className="secondary full" onClick={()=>dialog('new')}><UserRoundPlus/>Add student</button>
+ <small>Start for free. Choose a username when you save.</small>
+ </section>:empty('Add your first course to get started.'))}</div>
  {query&&found.length>0&&<><h3 className="sub">Students</h3><div className="panel">{found.map(r=>row(r))}</div></>}
  {d.courses.length>0&&!filtered.length&&(!query||!found.length)&&empty(query?'No matching classes or students.':'No courses match these filters.')}
  </div>
@@ -317,17 +306,17 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  <div className="panel listPane" role="region" id="fee-records" aria-label="Fee records" tabIndex={0} ref={pane} onScroll={trackScroll}>{filter==='Collected'?collected.filter(x=>found.includes(x.r)).map(({r,date,amount,due},i)=><div className="receipt" key={i}>{row(r,r.c.name+' · Paid '+fmt(date),money(amount),due)}</div>):(filter==='Pending'?pending:upcoming).filter(r=>found.includes(r)).map(r=>row(r,r.c.name+' · Due '+fmt(filter==='Pending'?r.oldest.due:r.next.due),filter==='Upcoming'?money(r.next.balance):undefined,filter==='Upcoming'?r.next.due:undefined))}
  {!(filter==='Collected'?collected.map(x=>x.r):filter==='Pending'?pending:upcoming).some(r=>found.includes(r))&&empty('No matching fees.')}</div>
  </>}
- {page==='profile'&&<div className="narrow"><h1>Profile</h1><div id="info" className="panel"><div className="identity"><span className="avatar owner">{initials(d.owner)}</span><div className="grow"><h2>{d.owner}</h2><p>{d.name} · {account||'Demo'}</p></div></div>
+ {page==='profile'&&<div className="narrow"><h1>Profile</h1><div id="info" className="panel"><div className="identity"><span className="avatar owner">{initials(d.owner||'Guest')}</span><div className="grow"><h2>{d.owner||'Guest'}</h2><p>{d.name} · {account||'Guest'}</p></div></div>
  {btn('Centre details',()=>dialog('profile'),<Building2/>,d.phone||'Name and contact details')}</div>
  <div className="panel" id="prefs">
  {btn('Replay tutorials',()=>dialog('replay'),<CircleHelp/>)}
  {account&&btn('Change password',()=>dialog('change'),<KeyRound/>)}
- {btn('Sign out of centre',()=>run(async()=>{await api('logout');location.replace('/')}),<LogOut/>)}
+ {account&&btn('Sign out of centre',()=>run(async()=>{await api('logout');location.replace('/')}),<LogOut/>)}
  </div></div>}
  </main>
  <nav id="dock" aria-label="Main navigation" data-page={page}>{['classes','fees','profile'].map((v,i)=><button key={v} aria-pressed={page===v||page==='class'&&!i} onClick={()=>nav(v)}>{[<BookOpen key="a"/>,<IndianRupee key="b"/>,<UserRound key="c"/>][i]}<span>{['Classes','Fees','Profile'][i]}</span></button>)}</nav></div>
  {modal&&<Dialog key={modal} student={modal==='student'} back={['edit','pay'].includes(modal)&&!busy?()=>{if(modal==='pay')billing(profileDate.current);dialog('student')}:undefined} title={forced?'Set your password':titles[modal]} close={busy||forced||modal==='signup'||modal==='login'?undefined:cancel}>
- {errorBox}
+ {!draft&&errorBox}
  {modal==='alerts'&&<><p>Overdue and due in the next 7 days</p><div className="scroll">{rows.filter(r=>r.balance||r.next.due<=soon).sort((a,b)=>a.oldest.due.localeCompare(b.oldest.due)).map(r=>row(r,r.c.name+' · '+fmt(r.oldest.due),money(r.balance||r.next.balance)))}{!rows.some(r=>r.balance||r.next.due<=soon)&&empty('No reminders due.')}</div></>}
  {(modal==='newCourse'||modal==='editCourse')&&form(<>
  <Field label="Course name" k="name" value={group?.name} hint="Mathematics"/>
@@ -342,6 +331,7 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  <label>Find a student<input type="search" value={picker} placeholder="Name or phone number" onChange={e=>pick(e.target.value)}/></label>
  <div className="scroll">{available.filter(p=>match(picker,p.name,p.phone)).map(p=><button type="button" key={p.id} className="item" onClick={()=>choose(p.id)}><Avatar name={p.name}/><span>{p.name}<small>+{p.phone}</small></span></button>)}{!available.length?<p>No other students available. Students already in this class are excluded.</p>:!available.some(p=>match(picker,p.name,p.phone))&&<p>No matches.</p>}</div><button type="button" onClick={()=>dialog('new')}>Create new student</button></>}
  </>:<>
+ {guest&&<div className="two"><Field label="Course" k="subject" hint="Maths"/><Field label="Class or batch" k="grade" hint="Class 10"/></div>}
  <Field label="Student name" k="name" value={modal==='edit'?person?.name:''}/>
  <Field label="Parent name (optional)" k="parent" value={modal==='edit'?person?.parent:''} optional/>
  <Field label="Parent’s WhatsApp number" type="tel" k="phone" value={modal==='edit'?person?.phone:''} hint="+91 or 10-digit number"/>
@@ -366,6 +356,12 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  {modal==='signup'&&<>{signupForm}<button className="secondary full" disabled={busy} onClick={()=>dialog('login')}>Already registered? Sign in</button></>}
  {modal==='change'&&form(<>{forced&&<p>Welcome, {account}. Replace your temporary password to open your centre.</p>}<Field label="New password" k="new" type="password" hint="At least 10 characters"/><Field label="Confirm password" k="confirm" type="password"/>{forced&&<button type="button" onClick={()=>run(async()=>{enter(await api('logout'));dialog('login')})}>Sign out</button>}</>,'Save password')}
  {modal==='replay'&&<><p>Use the help icon on any page to see its tips again.</p><button className="primary full" onClick={()=>run(async()=>{if(account)await save({...d,seen:[]});cancel();help(true);tourSet('profile')})}>{account?'Restart all page tours':'Show profile tour'}</button></>}
+ </Dialog>}
+ {draft&&<Dialog title="Save your work" student={false} close={busy?undefined:resume}>
+ <div className="reserve"><strong>One step · Completely free</strong>
+ <p>Reserve your username and choose a password to access your classes from any device. No credit card needed.</p></div>
+ {errorBox}{signupForm}
+ <button disabled={busy} className="secondary full" onClick={resume}>Back to editing</button>
  </Dialog>}
  {tour&&tour!=='student'&&!modal&&<Tour key={tour} page={tour} done={done}/>}
  {msg&&!modal&&<aside role="status"><Check/>{msg}</aside>}
