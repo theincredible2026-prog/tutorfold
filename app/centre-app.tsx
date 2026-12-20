@@ -181,10 +181,10 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
    {label:'Upcoming', amount:totals(upcoming.map(r=>r.next.balance)), detail:'Next 7 days', Icon:CalendarDays}
  ]
  return <><div inert={!ready||!account||forced} className={(page==='profile'?'screen-profile':'listScreen screen-'+page+(compact?' compact':''))+(!account||forced?' lockedScreen':'')}>
- {isDemo&&<aside style={{position:'sticky',top:0,zIndex:25,display:'flex',alignItems:'center',justifyContent:'space-between',gap:6,background:'#30245c',color:'white',padding:'9px 12px',fontSize:12,flexShrink:0}}>
- <span><strong>Demo account</strong><br/>Changes reset on refresh</span>
- <a style={{background:'white',color:'#4626bc',borderRadius:24,padding:'11px 13px',fontWeight:700,textDecoration:'none'}} href="/?signup=1">Create account →</a>
- </aside>}
+ {isDemo&&<div className="demoNotice" style={{width:'100%',boxSizing:'border-box',paddingTop:'max(9px,env(safe-area-inset-top))',position:'sticky',top:0,zIndex:25,display:'flex',alignItems:'center',justifyContent:'space-between',gap:6,background:'#30245c',color:'white',paddingInline:12,paddingBottom:9,fontSize:12,flexShrink:0}}>
+ <span><strong>Demo account</strong><br/>Resets on refresh</span>
+ <a style={{background:'white',color:'#4626bc',borderRadius:24,padding:'11px 12px',whiteSpace:'nowrap',fontWeight:700,textDecoration:'none'}} href="/?signup=1">Create account</a>
+ </div>}
  <header><div className="wrap bar"><button className="logo" onClick={()=>nav('classes')}><img alt="" src="/favicon.svg"/>Classfold</button>
  <div className="spacer"/>
  <button className="icon help" aria-label="Page tutorial" onClick={tourNow}><CircleHelp/></button>
