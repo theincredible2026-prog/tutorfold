@@ -1,10 +1,6 @@
 import CentreApp from '../centre-app'
-
-export const metadata = {
-  title: 'Try Classfold · Interactive demo',
-  description: 'Explore sample classes, track fees and preview a parent reminder. No sign-in needed.'
+export const metadata={
+ title:'Create your free account · Classfold',
+ description:'Set up your tuition centre, track fees and send WhatsApp reminders with Classfold.'
 }
-
-export default function DemoPage(){
-  return <CentreApp isDemo />
-}
+export default function SignupPage(){return <CentreApp signupFirst/>}

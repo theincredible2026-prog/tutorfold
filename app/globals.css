@@ -612,3 +612,18 @@ body:has(.lockedScreen) dialog::backdrop{backdrop-filter:none;background:#171830
 .days button[aria-pressed=true]{background:var(--blue);color:white}
 .two input[type=time]{padding:0 7px;min-width:0}
 .cover .time{white-space:normal;max-width:62%}
+
+.joinPage{min-height:100dvh;background:radial-gradient(ellipse at 95% 12%,#e2dbff,transparent 54%),linear-gradient(#f8f7ff,#f2f5ff);padding:clamp(16px,4vh,40px) 16px 24px}
+.joinWrap{max-width:430px;margin:auto}
+.joinTop{display:flex;align-items:center;justify-content:space-between}
+.joinPage a,.joinPage h1 span{color:#5035da;font-weight:700}
+.joinPage h1{font-size:clamp(31px,8.9vw,43px);line-height:1.06;letter-spacing:-.055em;margin:clamp(20px,4vh,42px) 0 12px}
+.joinPage p{color:#545568;font-size:15px;line-height:1.45}
+.joinPanel{margin:20px 0 16px;padding:clamp(16px,5vw,26px);border-radius:26px;background:white;box-shadow:0 12px 52px #3c267510}
+.joinPanel h2{font-size:22px;letter-spacing:-.04em}
+.joinPanel p{margin:4px 0 18px;font-size:14px}
+.joinPanel form{display:grid;gap:14px}
+.joinPanel input{width:100%;font-size:16px;min-height:46px}
+.joinPanel button{min-height:50px;margin-top:4px}
+.joinFoot{text-align:center}
+.joinTop .logo{display:inline-flex;align-items:center;gap:7px}

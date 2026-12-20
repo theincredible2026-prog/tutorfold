@@ -35,8 +35,8 @@ function Dialog({title,children,close,student,back}:{title:string,children:React
  </dialog>
 }
 const titles:Record<string,string>={newCourse:'Add course',editCourse:'Edit course',choose:'Add student',new:'New student',existing:'Existing student',edit:'Edit student',student:'Student profile',pay:'Record fees paid',signup:'Create account',login:'Centre sign in',change:'Change password',profile:'Centre details',alerts:'Fee reminders',replay:'Replay tutorials'}
-export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
- const [now,setNow]=useState(today),[d,set]=useState<Data>(()=>demo(now)),[account,setAccount]=useState(isDemo?'Demo':''),[version,ver]=useState(0),[ready,readySet]=useState(isDemo)
+export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
+ const [now,setNow]=useState(today),[d,set]=useState<Data>(()=>demo(now)),[account,setAccount]=useState(''),[version,ver]=useState(0),[ready,readySet]=useState(false)
  const [page,go]=useState('classes'),[course,select]=useState(''),[student,open]=useState(''),[modal,show]=useState(''),[error,err]=useState(''),[msg,say]=useState(''),[busy,wait]=useState(false),[forced,force]=useState(false),[tour,tourSet]=useState(''),[manual,help]=useState(false)
  const [query,search]=useState(''),[picker,pick]=useState(''),[chosen,choose]=useState(''),[list,layout]=useState(false),[art,paint]=useState(0),[filter,filterBy]=useState('Pending'),[which,scope]=useState(''),[month,monthSet]=useState(now.slice(0,7)),[due,billing]=useState('')
  const pane=useRef<HTMLDivElement>(null)
@@ -85,19 +85,20 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  function nav(v:string,c=''){cancel();search('');go(v);select(c);pane.current?.scrollTo({top:0});setCompact(false);window.scrollTo({top:0})}
  function profile(key:string,date=''){open(key);billing(date);dialog('student')}
  function enter(o:any){
+ if(signupFirst&&o.account)window.history.replaceState(null,'','/')
  clearClasses()
- scope('');filterBy('Pending');force(!!o.temporary);setAccount(o.account||'');ver(o.version||0);set(o.data||demo(now));nav('classes');if(o.temporary)dialog('change');else if(!o.account)dialog(location.search==='?signup=1'?'signup':'login')
+ scope('');filterBy('Pending');force(!!o.temporary);setAccount(o.account||'');ver(o.version||0);set(o.data||demo(now));nav('classes');if(o.temporary)dialog('change');else if(!o.account)dialog(signupFirst||location.search==='?signup=1'?'signup':'login')
  }
  useEffect(()=>{
  let alive=true
- if(!isDemo) api('load').then(o=>{if(alive)enter(o)}).catch(()=>{if(alive){dialog('login');err('Unable to connect. Try signing in again.')}}).finally(()=>{if(alive)readySet(true)})
+ api('load').then(o=>{if(alive)enter(o)}).catch(()=>{if(alive){dialog(signupFirst?'signup':'login');err('Unable to connect. Try signing in again.')}}).finally(()=>{if(alive)readySet(true)})
  const clock=setInterval(()=>setNow(today()),30000)
  return ()=>{alive=false;clearInterval(clock)}
  },[])
  useEffect(()=>{if(msg){const t=setTimeout(()=>say(''),3100);return ()=>clearTimeout(t)}},[msg])
  useEffect(()=>{
  if(!ready||!screen||forced||busy||manual||error)return
- if(!isDemo&&account&&!d.seen.includes(screen))tourSet(screen)
+ if(account&&!d.seen.includes(screen))tourSet(screen)
  },[ready,screen,account,d.seen,busy,forced,manual])
  async function run(fn:()=>Promise<void>){
  if(busy)return
@@ -105,13 +106,13 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  try{await fn()}catch(e:any){err(e?.message||'Please try again.')}finally{wait(false)}
  }
  async function save(data:Data){
- if(isDemo){set(data);return}
+
  const o=await api('save',{account,version,data});ver(o.version)
  set(data)
  }
  function done(){
  tourSet('');help(false)
- if(!isDemo&&account&&!d.seen.includes(screen))run(()=>save({...d,seen:[...d.seen,screen]}))
+ if(account&&!d.seen.includes(screen))run(()=>save({...d,seen:[...d.seen,screen]}))
  }
  function tourNow(){help(true);tourSet(screen)}
  function submit(e:FormEvent<HTMLFormElement>){
@@ -180,11 +181,25 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
    {label:'Pending', amount:totals(pending.map(r=>r.balance)), detail:'Due today or overdue', Icon:Clock3},
    {label:'Upcoming', amount:totals(upcoming.map(r=>r.next.balance)), detail:'Next 7 days', Icon:CalendarDays}
  ]
+ const signupForm=form(<>
+ <Field label="Tuition centre name" k="name"/>
+ <label>Account name<input name="username" required autoCapitalize="none" autoComplete="username" maxLength={40} minLength={3} placeholder="e.g. brightminds"/></label>
+ <label>Password<input name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" placeholder="At least 10 characters"/></label>
+ </>,signupFirst?'Create my free account →':'Create account')
+ if(signupFirst&&!account)return <div className="joinPage">
+ <div className="joinWrap">
+ <div className="joinTop"><span className="logo"><img src="/favicon.svg" alt=""/>Classfold</span><a href="/">Sign in →</a></div>
+ <h1>Your tuition centre,<br/><span>in your pocket.</span></h1>
+ <p>Organise your batches, track fees and remind parents on WhatsApp.</p>
+ <div className="joinPanel">
+ <h2>Get full access for free</h2>
+ <p>Set up your account in under a minute.</p>
+ {errorBox}
+ {ready?signupForm:<div aria-busy="true" role="status">Checking your session…</div>}
+ </div>
+ <p className="joinFoot">Already have an account? <a href="/">Sign in</a></p>
+ </div></div>
  return <><div inert={!ready||!account||forced} className={(page==='profile'?'screen-profile':'listScreen screen-'+page+(compact?' compact':''))+(!account||forced?' lockedScreen':'')}>
- {isDemo&&<div className="demoNotice" style={{width:'100%',boxSizing:'border-box',paddingTop:'max(9px,env(safe-area-inset-top))',position:'sticky',top:0,zIndex:25,display:'flex',alignItems:'center',justifyContent:'space-between',gap:6,background:'#30245c',color:'white',paddingInline:12,paddingBottom:9,fontSize:12,flexShrink:0}}>
- <span><strong>Demo account</strong><br/>Resets on refresh</span>
- <a style={{background:'white',color:'#4626bc',borderRadius:24,padding:'11px 12px',whiteSpace:'nowrap',fontWeight:700,textDecoration:'none'}} href="/?signup=1">Create account</a>
- </div>}
  <header><div className="wrap bar"><button className="logo" onClick={()=>nav('classes')}><img alt="" src="/favicon.svg"/>Classfold</button>
  <div className="spacer"/>
  <button className="icon help" aria-label="Page tutorial" onClick={tourNow}><CircleHelp/></button>
@@ -257,8 +272,8 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  {btn('Centre details',()=>dialog('profile'),<Building2/>,d.phone||'Name and contact details')}</div>
  <div className="panel" id="prefs">
  {btn('Replay tutorials',()=>dialog('replay'),<CircleHelp/>)}
- {!isDemo&&account&&btn('Change password',()=>dialog('change'),<KeyRound/>)}
- {isDemo?btn('Reset demo',()=>location.reload(),<LayoutGrid/>):btn('Sign out of centre',()=>run(async()=>{await api('logout');location.replace('/')}),<LogOut/>)}
+ {account&&btn('Change password',()=>dialog('change'),<KeyRound/>)}
+ {btn('Sign out of centre',()=>run(async()=>{await api('logout');location.replace('/')}),<LogOut/>)}
  </div></div>}
  </main>
  <nav id="dock" aria-label="Main navigation" data-page={page}>{['classes','fees','profile'].map((v,i)=><button key={v} aria-pressed={page===v||page==='class'&&!i} onClick={()=>nav(v)}>{[<BookOpen key="a"/>,<IndianRupee key="b"/>,<UserRound key="c"/>][i]}<span>{['Classes','Fees','Profile'][i]}</span></button>)}</nav></div>
@@ -286,7 +301,7 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  {modal!=='edit'&&<><div className="two"><label>Fee type<select name="period"><option>Monthly</option><option>Yearly</option></select></label><Field k="amount" label="Fee (₹)" type="number" min={1} max={100000000} hint="1500"/></div><Field k="start" type="date" label="First fee due" min="2000-01-01" max="2190-01-01" value={now}/></>}
  </>,modal==='edit'?'Save details':'Enrol student')}
  {modal==='student'&&current&&person&&link&&selected&&<>
- <StudentSheet preview={isDemo} row={current} centre={d.name} requested={due} today={now} selected={selected}
+ <StudentSheet preview={false} row={current} centre={d.name} requested={due} today={now} selected={selected}
    close={cancel} edit={()=>dialog('edit')} record={date=>{profileDate.current=due;billing(date);dialog('pay')}}/>
  {tour==='student'&&<Tour page={tour} done={done}/>}
  </>}
@@ -299,14 +314,9 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  </>,'Save fee record')}
  {modal==='profile'&&form(centreFields(true),'Save changes')}
  {modal==='login'&&<>{form(<><Field label="Account name" k="username"/><Field label="Password" type="password" k="password"/></>,'Sign in')}<button className="secondary full" disabled={busy} onClick={()=>dialog('signup')}>Create account</button></>}
- {modal==='signup'&&<>{form(<>
- <Field label="Tuition centre name" k="name"/>
- <label>Account name<input name="username" required autoCapitalize="none" autoComplete="username" maxLength={40} minLength={3} placeholder="e.g. brightminds"/></label>
- <label>Password<input name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" placeholder="At least 10 characters"/></label>
- <small>Your centre starts empty. Demo records stay in the demo.</small>
- </>,'Create account')}<button className="secondary full" disabled={busy} onClick={()=>dialog('login')}>Already registered? Sign in</button></>}
+ {modal==='signup'&&<>{signupForm}<button className="secondary full" disabled={busy} onClick={()=>dialog('login')}>Already registered? Sign in</button></>}
  {modal==='change'&&form(<>{forced&&<p>Welcome, {account}. Replace your temporary password to open your centre.</p>}<Field label="New password" k="new" type="password" hint="At least 10 characters"/><Field label="Confirm password" k="confirm" type="password"/>{forced&&<button type="button" onClick={()=>run(async()=>{enter(await api('logout'));dialog('login')})}>Sign out</button>}</>,'Save password')}
- {modal==='replay'&&<><p>Use the help icon on any page to see its tips again.</p><button className="primary full" onClick={()=>run(async()=>{if(account)await save({...d,seen:[]});cancel();help(true);tourSet('profile')})}>{account&&!isDemo?'Restart all page tours':'Show profile tour'}</button></>}
+ {modal==='replay'&&<><p>Use the help icon on any page to see its tips again.</p><button className="primary full" onClick={()=>run(async()=>{if(account)await save({...d,seen:[]});cancel();help(true);tourSet('profile')})}>{account?'Restart all page tours':'Show profile tour'}</button></>}
  </Dialog>}
  {tour&&tour!=='student'&&!modal&&<Tour key={tour} page={tour} done={done}/>}
  {msg&&!modal&&<aside role="status"><Check/>{msg}</aside>}
