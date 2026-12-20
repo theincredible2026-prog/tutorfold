@@ -1,6 +1,6 @@
 'use client'
 import {useState,useEffect,useMemo,useRef,ReactNode,FormEvent} from 'react'
-import {BookOpen,IndianRupee,UserRound,Plus,Search,LayoutGrid,List,Bell,ChevronDown,ChevronLeft,ChevronRight,Clock3,CircleHelp,X,Check,CheckCheck,UserRoundPlus,LogOut,KeyRound,Building2,Settings2,Pencil,Download,CloudOff,Copy,CalendarDays,Wallet,UserRoundSearch} from 'lucide-react'
+import {Play,BookOpen,IndianRupee,UserRound,Plus,Search,LayoutGrid,List,Bell,ChevronDown,ChevronLeft,ChevronRight,Clock3,CircleHelp,X,Check,CheckCheck,UserRoundPlus,LogOut,KeyRound,Building2,Settings2,Pencil,Download,CloudOff,Copy,CalendarDays,Wallet,UserRoundSearch} from 'lucide-react'
 import {StudentSheet} from './student-sheet'
 import {Art,palettes,Avatar,initials} from './art'
 import {Schedule} from './schedule'
@@ -52,6 +52,31 @@ function Dialog({title,children,close,student,back}:{title:string,children:React
  </dialog>
 }
 const titles:Record<string,string>={newCourse:'Add course',editCourse:'Edit course',choose:'Add student',new:'New student',existing:'Existing student',edit:'Edit student',student:'Student profile',pay:'Record fees paid',signup:'Create account',login:'Centre sign in',change:'Change password',profile:'Centre details',alerts:'Fee reminders',replay:'Replay tutorials'}
+function QuickDemo(){
+ const box=useRef<HTMLDialogElement>(null)
+ const clip=useRef<HTMLVideoElement>(null)
+ const [failed,fail]=useState(false)
+ function play(){
+  const video=clip.current!
+  fail(false)
+  box.current?.showModal()
+  if(video.error)video.load()
+  video.currentTime=0
+  video.play().catch(e=>{if(e.name!=='AbortError'&&box.current?.open)track('fallback')})
+ }
+ return <>
+ <button type="button" className="watchDemo" onClick={play}><Play size={17} fill="currentColor"/>Watch the quick demo</button>
+ <dialog className="quickView" aria-label="Classfold quick demo" ref={box}
+ onClose={()=>{clip.current?.pause();if(!clip.current?.ended)track('skip')}}>
+ <video ref={clip} src="/overview.mp4" preload="none" muted playsInline controls
+ aria-label="Classes, students, fees and WhatsApp reminders"
+ onPlaying={()=>track('played')} onEnded={()=>{track('ended');box.current?.close()}}
+ onError={()=>{fail(true);track('fallback')}}/>
+ {failed&&<p role="status">The demo could not load. You can still add a course or student.</p>}
+ <button type="button" className="primary full" onClick={()=>box.current?.close()}>Back to my classes</button>
+ </dialog>
+ </>
+}
 const blank=():Data=>({courses:[],people:[],links:[],seen:[],name:'',owner:'',phone:''})
 export default function CentreApp({guestEntry=false}:{guestEntry?:boolean}){
  const [draft,hold]=useState<Data|null>(null)
@@ -263,7 +288,7 @@ export default function CentreApp({guestEntry=false}:{guestEntry?:boolean}){
  <div className="foot">{count>0&&<span className="faces">{members.slice(0,3).map((r,i)=><Avatar key={r.p.id} name={r.p.name} n={i+c.art}/>)}</span>}<span>{count} {count===1?'student':'students'}</span>
  {count>0&&<span className={'state '+(due?'orange':'green')}>{due?<><i/>{due} pending</>:<><CheckCheck/>All paid</>}</span>}</div>
  </button>})}{!d.courses.length&&(guest?<section className="guestStart">
- <div><Art type={1}/></div>
+ <QuickDemo/>
  <h2>Who do you teach?</h2>
  <p>Add a course above or start with one student to track fees and send WhatsApp reminders.</p>
  <button className="secondary full" onClick={()=>dialog('new')}><UserRoundPlus/>Add student</button>
