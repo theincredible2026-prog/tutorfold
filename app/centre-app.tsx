@@ -228,9 +228,8 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
    {label:'Upcoming', amount:totals(upcoming.map(r=>r.next.balance)), detail:'Next 7 days', Icon:CalendarDays}
  ]
  useEffect(()=>{if(!account&&(signupFirst||(ready&&modal==='signup')))track('form')},[ready,account,modal,signupFirst])
- const signupForm=<form onSubmit={submit} onInput={()=>track('typing')} onInvalidCapture={e=>track((e.target as HTMLInputElement).name==='password'?'badPassword':(e.target as HTMLInputElement).name==='username'?'badName':'badCentre')}>
- <Field label="Tuition centre name" k="name"/>
- <label>Account name<input name="username" required autoCapitalize="none" autoComplete="username" maxLength={40} minLength={3} placeholder="e.g. brightminds"/></label>
+ const signupForm=<form onSubmit={submit} onInput={()=>track('typing')} onInvalidCapture={e=>track((e.target as HTMLInputElement).name==='password'?'badPassword':'badName')}>
+ <label>Username<input name="username" required autoCapitalize="none" autoComplete="username" maxLength={40} minLength={3} placeholder="e.g. priya_teaches"/></label>
  <label>Password<input name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" placeholder="At least 10 characters"/></label>
  {confirm(signupFirst?'Create My Free Account →':'Create account')}</form>
  if(signupFirst&&!account)return <div className="joinPage">
@@ -363,7 +362,7 @@ export default function CentreApp({signupFirst=false}:{signupFirst?:boolean}){
  <small>If only part of the fee was paid, enter that amount. The rest stays due.</small>
  </>,'Save fee record')}
  {modal==='profile'&&form(centreFields(true),'Save changes')}
- {modal==='login'&&<>{form(<><Field label="Account name" k="username"/><Field label="Password" type="password" k="password"/></>,'Sign in')}<button className="secondary full" disabled={busy} onClick={()=>dialog('signup')}>Create account</button></>}
+ {modal==='login'&&<>{form(<><Field label="Username" k="username"/><Field label="Password" type="password" k="password"/></>,'Sign in')}<button className="secondary full" disabled={busy} onClick={()=>dialog('signup')}>Create account</button></>}
  {modal==='signup'&&<>{signupForm}<button className="secondary full" disabled={busy} onClick={()=>dialog('login')}>Already registered? Sign in</button></>}
  {modal==='change'&&form(<>{forced&&<p>Welcome, {account}. Replace your temporary password to open your centre.</p>}<Field label="New password" k="new" type="password" hint="At least 10 characters"/><Field label="Confirm password" k="confirm" type="password"/>{forced&&<button type="button" onClick={()=>run(async()=>{enter(await api('logout'));dialog('login')})}>Sign out</button>}</>,'Save password')}
  {modal==='replay'&&<><p>Use the help icon on any page to see its tips again.</p><button className="primary full" onClick={()=>run(async()=>{if(account)await save({...d,seen:[]});cancel();help(true);tourSet('profile')})}>{account?'Restart all page tours':'Show profile tour'}</button></>}
