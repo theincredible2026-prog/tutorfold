@@ -649,3 +649,14 @@ body:has(.lockedScreen) dialog::backdrop{backdrop-filter:none;background:#171830
 .insights progress{width:100%;accent-color:#394fc7;height:10px}
 .insights h3{font-size:16px;margin:14px 0 6px}
 .insights small{line-height:1.5;color:#54627b}
+dialog.quickView{margin:auto;padding:14px;border:0;border-radius:22px;width:min(92vw,390px);max-height:95dvh}
+.quickView::backdrop{background:#091830bb}
+.quickView video{max-height:68dvh;object-fit:contain}
+.joinPanel p{color:#086449;font-weight:600}
+.joinBody .replayClip{align-items:center;justify-content:center;font-weight:600}
+@media(max-height:760px){
+.joinPage h1{font-size:29px;margin:14px 0 6px}
+.joinPanel{padding:14px;margin:10px 0 0}
+.joinPanel form{gap:9px}
+.joinPanel p{margin-bottom:10px}
+}
