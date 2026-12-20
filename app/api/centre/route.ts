@@ -41,6 +41,30 @@ export async function POST(req:Request){
    if(visitor)await db`DELETE FROM sessions WHERE token_hash=${visitor}`
    jar.delete(cookieName);return reply({})
   }
+  if(action==='signup'){
+   if(session)return fail('Sign out before creating another account.',409)
+   const username=String(body.username||'').trim().toLowerCase()
+   const centre=name.safeParse(body.name)
+   const password=typeof body.password==='string'?body.password.trim():''
+   if(!centre.success)return fail('Enter your tuition centre name.')
+   if(username==='admin'||!/^[a-z0-9._-]{3,40}$/.test(username))return fail('Choose a different account name using 3–40 letters, numbers, dots, dashes or underscores.')
+   if(password.length<10||password.length>128)return fail('Use 10–128 characters for your password.')
+   const client=tokenHash((process.env.CLASSFOLD_ADMIN_KEY||'')+(req.headers.get('x-vercel-forwarded-for')||req.headers.get('x-real-ip')||'local'))
+   await db`DELETE FROM signup_limits WHERE expires<NOW()`
+   const limit=await db`INSERT INTO signup_limits VALUES(${client},1,NOW()+interval '1 hour') ON CONFLICT(client) DO UPDATE SET attempts=signup_limits.attempts+1 RETURNING attempts`
+   if(limit[0].attempts>12)return fail('Too many signup attempts. Try again in an hour.',429)
+   const data={name:centre.data,owner:username,phone:'',people:[],courses:[],links:[],seen:[]}
+   const token=randomBytes(32).toString('base64url')
+   const added=await db`WITH created AS (
+    INSERT INTO accounts(username,digest,temporary,data,self_registered)
+    VALUES(${username},${await hash(password)},FALSE,${JSON.stringify(data)}::jsonb,TRUE)
+    ON CONFLICT DO NOTHING RETURNING username
+   ) INSERT INTO sessions(token_hash,username,admin,expires)
+   SELECT ${tokenHash(token)},username,FALSE,${now+86400000}::bigint FROM created RETURNING username`
+   if(!added.length)return fail('This account name is already taken.',409)
+   jar.set(cookieName,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400})
+   return reply({account:username,version:1,data})
+  }
   if(!['login','load','save','change'].includes(action))return fail('Invalid action',403)
   let row:Account|undefined
   if(action==='login'){

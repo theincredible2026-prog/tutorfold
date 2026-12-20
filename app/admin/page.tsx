@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useState,FormEvent} from 'react'
-type Centre={name:string,username:string,temporary:number}
+type Centre={name:string,username:string,temporary:number,created:string|null,self:boolean}
 async function request(action:string,fields:object={}){
  const res=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json','x-classfold':'1'},body:JSON.stringify({action,...fields})})
  const result=await res.json() as {admin:boolean,accounts:Centre[],username:string,password:string,error:string}
@@ -39,7 +39,8 @@ export default function Admin(){
  <label>{active?'Account name':'Username'}<input required name="username" autoCapitalize="none" autoComplete={active?'off':'username'}/></label>
  {!active&&<label>Password<input required name="password" type="password" autoComplete="current-password"/></label>}
  <button disabled={busy} className="primary">{busy?'Please wait…':active?'Create account':'Sign in'}</button></form>
- {active&&rows.map(row=><div key={row.username} className="row history"><span>{row.name}<small>{row.username} · {row.temporary?'First login pending':'Active'}</small></span>
+ {active&&<div className="row"><strong>Accounts ({rows.length})</strong><button className="secondary" disabled={busy} onClick={()=>run(refresh)}>Refresh</button></div>}
+ {active&&rows.map(row=><div key={row.username} className="row history"><span style={{overflowWrap:'anywhere',minWidth:0}}>{row.name}<small>{row.username} · {row.temporary?'Password change pending':'Active'}</small><small>{row.self?'Self-signup':'Admin created'} · {row.created?new Date(row.created).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'})+' IST':'Date unavailable'}</small></span>
  <button disabled={busy} className="secondary" onClick={()=>{if(confirm('Reset password and sign out '+row.username+'?'))void run(async()=>{setIssued(await request('reset',{username:row.username}));await refresh()})}}>Reset</button></div>)}
  </main>
 }

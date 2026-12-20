@@ -47,8 +47,8 @@ export async function POST(req:Request){
   if(['create','reset','list'].includes(action)){
    if(!admin)return fail('Operator access required',403)
    if(action==='list'){
-    const accounts=await db`SELECT username,data->>'name' AS name,temporary FROM accounts ORDER BY name`
-    return reply({accounts:accounts.map(a=>({username:a.username,name:a.name,temporary:a.temporary?1:0}))})
+    const accounts=await db`SELECT username,data->>'name' AS name,temporary,created_at,self_registered FROM accounts ORDER BY created_at DESC NULLS LAST,username`
+    return reply({accounts:accounts.map(a=>({username:a.username,name:a.name,created:a.created_at,self:a.self_registered,temporary:a.temporary?1:0}))})
    }
    const username=String(body.username||'').trim().toLowerCase()
    if(username==='admin')return fail('Reserved account name.')

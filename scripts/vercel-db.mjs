@@ -19,3 +19,6 @@ await sql`CREATE TABLE IF NOT EXISTS sessions (
 )`
 await sql`CREATE INDEX IF NOT EXISTS sessions_username_idx ON sessions(username)`
 console.log('Classfold database tables are ready')
+await sql`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ, ADD COLUMN IF NOT EXISTS self_registered BOOLEAN NOT NULL DEFAULT FALSE`
+await sql`ALTER TABLE accounts ALTER COLUMN created_at SET DEFAULT CURRENT_TIMESTAMP`
+await sql`CREATE TABLE IF NOT EXISTS signup_limits (client TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires TIMESTAMPTZ NOT NULL)`

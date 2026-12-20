@@ -34,7 +34,7 @@ function Dialog({title,children,close,student,back}:{title:string,children:React
    </section>
  </dialog>
 }
-const titles:Record<string,string>={newCourse:'Add course',editCourse:'Edit course',choose:'Add student',new:'New student',existing:'Existing student',edit:'Edit student',student:'Student profile',pay:'Record fees paid',login:'Centre sign in',change:'Change password',profile:'Centre details',alerts:'Fee reminders',replay:'Replay tutorials'}
+const titles:Record<string,string>={newCourse:'Add course',editCourse:'Edit course',choose:'Add student',new:'New student',existing:'Existing student',edit:'Edit student',student:'Student profile',pay:'Record fees paid',signup:'Create account',login:'Centre sign in',change:'Change password',profile:'Centre details',alerts:'Fee reminders',replay:'Replay tutorials'}
 export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  const [now,setNow]=useState(today),[d,set]=useState<Data>(()=>demo(now)),[account,setAccount]=useState(isDemo?'Demo':''),[version,ver]=useState(0),[ready,readySet]=useState(isDemo)
  const [page,go]=useState('classes'),[course,select]=useState(''),[student,open]=useState(''),[modal,show]=useState(''),[error,err]=useState(''),[msg,say]=useState(''),[busy,wait]=useState(false),[forced,force]=useState(false),[tour,tourSet]=useState(''),[manual,help]=useState(false)
@@ -86,7 +86,7 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  function profile(key:string,date=''){open(key);billing(date);dialog('student')}
  function enter(o:any){
  clearClasses()
- scope('');filterBy('Pending');force(!!o.temporary);setAccount(o.account||'');ver(o.version||0);set(o.data||demo(now));nav('classes');if(o.temporary)dialog('change');else if(!o.account)dialog('login')
+ scope('');filterBy('Pending');force(!!o.temporary);setAccount(o.account||'');ver(o.version||0);set(o.data||demo(now));nav('classes');if(o.temporary)dialog('change');else if(!o.account)dialog(location.search==='?signup=1'?'signup':'login')
  }
  useEffect(()=>{
  let alive=true
@@ -119,6 +119,7 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  const v=Object.fromEntries(Array.from(new FormData(e.currentTarget),([k,x])=>[k,String(x).trim()])) as Record<string,string>
  run(async()=>{
  const nd=structuredClone(d)
+ if(modal==='signup'){enter(await api('signup',v));window.history.replaceState(null,'','/');return}
  if(modal==='login'){enter(await api('login',v));return}
  if(modal==='change'){
  if(v.new!==v.confirm)throw Error('The passwords do not match.')
@@ -180,11 +181,10 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
    {label:'Upcoming', amount:totals(upcoming.map(r=>r.next.balance)), detail:'Next 7 days', Icon:CalendarDays}
  ]
  return <><div inert={!ready||!account||forced} className={(page==='profile'?'screen-profile':'listScreen screen-'+page+(compact?' compact':''))+(!account||forced?' lockedScreen':'')}>
- {isDemo&&<div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:12,background:'#30245c',color:'white',fontSize:12,flexShrink:0,minHeight:36}}>
- <span><strong>Demo</strong> · Resets on refresh</span>
- <button style={{color:'white',textDecoration:'underline',padding:8}} onClick={()=>location.reload()}>Reset</button>
- <a style={{color:'white',fontWeight:700}} href="/">Sign in →</a>
- </div>}
+ {isDemo&&<aside style={{position:'sticky',top:0,zIndex:25,display:'flex',alignItems:'center',justifyContent:'space-between',gap:6,background:'#30245c',color:'white',padding:'9px 12px',fontSize:12,flexShrink:0}}>
+ <span><strong>Demo account</strong><br/>Changes reset on refresh</span>
+ <a style={{background:'white',color:'#4626bc',borderRadius:24,padding:'11px 13px',fontWeight:700,textDecoration:'none'}} href="/?signup=1">Create account →</a>
+ </aside>}
  <header><div className="wrap bar"><button className="logo" onClick={()=>nav('classes')}><img alt="" src="/favicon.svg"/>Classfold</button>
  <div className="spacer"/>
  <button className="icon help" aria-label="Page tutorial" onClick={tourNow}><CircleHelp/></button>
@@ -262,7 +262,7 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  </div></div>}
  </main>
  <nav id="dock" aria-label="Main navigation" data-page={page}>{['classes','fees','profile'].map((v,i)=><button key={v} aria-pressed={page===v||page==='class'&&!i} onClick={()=>nav(v)}>{[<BookOpen key="a"/>,<IndianRupee key="b"/>,<UserRound key="c"/>][i]}<span>{['Classes','Fees','Profile'][i]}</span></button>)}</nav></div>
- {modal&&<Dialog key={modal} student={modal==='student'} back={['edit','pay'].includes(modal)&&!busy?()=>{if(modal==='pay')billing(profileDate.current);dialog('student')}:undefined} title={forced?'Set your password':titles[modal]} close={busy||forced||modal==='login'?undefined:cancel}>
+ {modal&&<Dialog key={modal} student={modal==='student'} back={['edit','pay'].includes(modal)&&!busy?()=>{if(modal==='pay')billing(profileDate.current);dialog('student')}:undefined} title={forced?'Set your password':titles[modal]} close={busy||forced||modal==='signup'||modal==='login'?undefined:cancel}>
  {errorBox}
  {modal==='alerts'&&<><p>Overdue and due in the next 7 days</p><div className="scroll">{rows.filter(r=>r.balance||r.next.due<=soon).sort((a,b)=>a.oldest.due.localeCompare(b.oldest.due)).map(r=>row(r,r.c.name+' · '+fmt(r.oldest.due),money(r.balance||r.next.balance)))}{!rows.some(r=>r.balance||r.next.due<=soon)&&empty('No reminders due.')}</div></>}
  {(modal==='newCourse'||modal==='editCourse')&&form(<>
@@ -298,7 +298,13 @@ export default function CentreApp({isDemo=false}:{isDemo?:boolean}){
  <small>If only part of the fee was paid, enter that amount. The rest stays due.</small>
  </>,'Save fee record')}
  {modal==='profile'&&form(centreFields(true),'Save changes')}
- {modal==='login'&&form(<><Field label="Account name" k="username"/><Field label="Password" type="password" k="password"/></>,'Sign in')}
+ {modal==='login'&&<>{form(<><Field label="Account name" k="username"/><Field label="Password" type="password" k="password"/></>,'Sign in')}<button className="secondary full" disabled={busy} onClick={()=>dialog('signup')}>Create account</button></>}
+ {modal==='signup'&&<>{form(<>
+ <Field label="Tuition centre name" k="name"/>
+ <label>Account name<input name="username" required autoCapitalize="none" autoComplete="username" maxLength={40} minLength={3} placeholder="e.g. brightminds"/></label>
+ <label>Password<input name="password" type="password" required minLength={10} maxLength={128} autoComplete="new-password" placeholder="At least 10 characters"/></label>
+ <small>Your centre starts empty. Demo records stay in the demo.</small>
+ </>,'Create account')}<button className="secondary full" disabled={busy} onClick={()=>dialog('login')}>Already registered? Sign in</button></>}
  {modal==='change'&&form(<>{forced&&<p>Welcome, {account}. Replace your temporary password to open your centre.</p>}<Field label="New password" k="new" type="password" hint="At least 10 characters"/><Field label="Confirm password" k="confirm" type="password"/>{forced&&<button type="button" onClick={()=>run(async()=>{enter(await api('logout'));dialog('login')})}>Sign out</button>}</>,'Save password')}
  {modal==='replay'&&<><p>Use the help icon on any page to see its tips again.</p><button className="primary full" onClick={()=>run(async()=>{if(account)await save({...d,seen:[]});cancel();help(true);tourSet('profile')})}>{account&&!isDemo?'Restart all page tours':'Show profile tour'}</button></>}
  </Dialog>}
